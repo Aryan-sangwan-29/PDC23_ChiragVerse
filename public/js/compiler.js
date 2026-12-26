@@ -11,7 +11,7 @@ const runBtn = document.getElementById("runBtn");
 const outputBox = document.getElementById("outputBox");
 
 const samples = {
-  javascript: 'const title = "ChiragVerse";\nfunction greet(name) {\n  return `Hello ${name}`;\n}\nconsole.log(greet(title));',
+  javascript: 'const title = "ChiragVerse";\nfunction greet(name) {\n  return "Hello " + name;\n}\nconsole.log(greet(title));',
   python: 'def greet(name):\n    return f"Hello {name}"\n\nfor i in range(1, 4):\n    print(greet("Chirag"), i)',
   c: '#include <stdio.h>\nint main() {\n  int count = 3;\n  printf("Hello C %d\\n", count);\n  return 0;\n}',
   cpp: '#include <iostream>\nint main() {\n  std::cout << "Hello C++" << std::endl;\n  return 0;\n}',
@@ -24,28 +24,51 @@ const samples = {
   sql: 'CREATE TABLE IF NOT EXISTS dev(id INT, name TEXT);\nINSERT INTO dev VALUES (1, "Chirag");\nSELECT * FROM dev;'
 };
 
+const KW_SET = new Set([
+  "const","let","var","function","return","if","else","for","while","def","class","import","from",
+  "public","static","void","int","float","double","string","new","fn","package","SELECT","INSERT",
+  "CREATE","TABLE","VALUES","FROM","WHERE"
+]);
+
 const escapeHtml = (s) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const KEYWORDS = /\b(const|let|var|function|return|if|else|for|while|def|class|import|from|public|static|void|int|float|double|string|new|fn|package|SELECT|INSERT|CREATE|TABLE|VALUES|FROM|WHERE)\b/g;
-
 function highlightCode(text, baseColor) {
-  const lines = text.split("\n");
-  return lines
-    .map((line) => {
-      const escaped = escapeHtml(line);
-      if (/^\s*(\/\/|#|--)/.test(line)) {
-        return `<span class="tok-cmt">${escaped}</span>`;
-      }
-      return escaped
-        .replace(/("[^"]*"|'[^']*'|`[^`]*`)/g, '<span class="tok-str">$1</span>')
-        .replace(KEYWORDS, '<span class="tok-kw">$1</span>')
-        .replace(/\b([A-Za-z_][A-Za-z0-9_]*)(?=\s*\()/g, '<span class="tok-fn">$1</span>')
-        .replace(/\b(\d+(\.\d+)?)\b/g, '<span class="tok-num">$1</span>')
-        .replace(/([=+\-*/<>!&|?:;{}()[\]])/g, '<span class="tok-op">$1</span>')
-        .replace(/(^|>)(?![<])([^<]+)/g, (m, pre, body) => `${pre}<span style="color:${baseColor}">${body}</span>`);
-    })
-    .join("\n");
+  const tokenRegex = /(\/\/[^\n]*|#[^\n]*|--[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b|[=+\-*/<>!&|?:;{}()[\]])/g;
+  let out = "";
+  let last = 0;
+  let m;
+
+  while ((m = tokenRegex.exec(text)) !== null) {
+    if (m.index > last) {
+      out += `<span style="color:${baseColor}">${escapeHtml(text.slice(last, m.index))}</span>`;
+    }
+    const tok = m[0];
+    const nextChar = text[tokenRegex.lastIndex] || "";
+    const esc = escapeHtml(tok);
+
+    if (/^(\/\/|#|--)/.test(tok)) {
+      out += `<span class="tok-cmt">${esc}</span>`;
+    } else if (/^["'`]/.test(tok)) {
+      out += `<span class="tok-str">${esc}</span>`;
+    } else if (/^\d/.test(tok)) {
+      out += `<span class="tok-num">${esc}</span>`;
+    } else if (KW_SET.has(tok)) {
+      out += `<span class="tok-kw">${esc}</span>`;
+    } else if (/^[A-Za-z_]/.test(tok) && nextChar === "(") {
+      out += `<span class="tok-fn">${esc}</span>`;
+    } else if (/^[=+\-*/<>!&|?:;{}()[\]]/.test(tok)) {
+      out += `<span class="tok-op">${esc}</span>`;
+    } else {
+      out += `<span style="color:${baseColor}">${esc}</span>`;
+    }
+    last = tokenRegex.lastIndex;
+  }
+
+  if (last < text.length) {
+    out += `<span style="color:${baseColor}">${escapeHtml(text.slice(last))}</span>`;
+  }
+  return out;
 }
 
 function getActiveLineIndex() {
@@ -57,16 +80,14 @@ function updateGutterAndHighlight() {
   const text = codeInput.value;
   const lines = text.split("\n");
   const activeIdx = getActiveLineIndex();
-  const pos = codeInput.value.slice(0, codeInput.selectionStart || 0).split("\n");
+  const pos = text.slice(0, codeInput.selectionStart || 0).split("\n");
 
   lineGutter.innerHTML = lines
     .map((_, i) => `<div class="${i === activeIdx ? "active-line" : ""}">${i + 1}</div>`)
     .join("");
 
   syntaxLayer.innerHTML = highlightCode(text, txtSel.value);
-  if (cursorPos) {
-    cursorPos.textContent = `Ln ${pos.length}, Col ${pos[pos.length - 1].length + 1}`;
-  }
+  if (cursorPos) cursorPos.textContent = `Ln ${pos.length}, Col ${pos[pos.length - 1].length + 1}`;
   syncScroll();
 }
 

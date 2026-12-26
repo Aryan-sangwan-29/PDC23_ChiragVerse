@@ -1,6 +1,38 @@
 const box = document.getElementById("threeBox");
 const codeEl = document.getElementById("vizCode");
+const syntaxEl = document.getElementById("vizSyntax");
+const gutterEl = document.getElementById("vizGutter");
+const langEl = document.getElementById("vizLang");
+const badgeEl = document.getElementById("vizBadge");
 const btnEl = document.getElementById("vizBtn");
+
+const escapeHtml = (s) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function syncVizEditor() {
+  if (!codeEl || !syntaxEl || !gutterEl) return;
+  const text = codeEl.value || "";
+  const lines = text.split("\n");
+  gutterEl.innerHTML = lines.map((_, i) => `<div>${i + 1}</div>`).join("");
+  syntaxEl.innerHTML = text
+    .split("\n")
+    .map((line) => `<span style="color:#38bdf8">${escapeHtml(line)}</span>`)
+    .join("\n");
+  syntaxEl.scrollTop = codeEl.scrollTop;
+  syntaxEl.scrollLeft = codeEl.scrollLeft;
+  gutterEl.scrollTop = codeEl.scrollTop;
+}
+
+if (codeEl) {
+  codeEl.addEventListener("input", syncVizEditor);
+  codeEl.addEventListener("scroll", syncVizEditor);
+  syncVizEditor();
+}
+if (langEl && badgeEl) {
+  langEl.onchange = () => {
+    badgeEl.textContent = langEl.value.toUpperCase();
+  };
+}
 
 if (box) {
   if (typeof THREE === "undefined") {
@@ -8,7 +40,7 @@ if (box) {
   } else {
     const scene = new THREE.Scene();
     const width = Math.max(320, box.clientWidth || 800);
-    const height = Math.max(320, box.clientHeight || 500);
+    const height = Math.max(320, box.clientHeight || 540);
     const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 100);
     camera.position.z = 11;
 
@@ -26,7 +58,7 @@ if (box) {
 
     const build3D = (code) => {
       while (group.children.length) group.remove(group.children[0]);
-      const tokens = (code || "code").split(/\s+/).filter(Boolean).slice(0, 14);
+      const tokens = (code || "code").split(/\s+/).filter(Boolean).slice(0, 16);
       const colors = [0x06b6d4, 0xa855f7, 0xf59e0b, 0x34d399];
       tokens.forEach((tok, i) => {
         const angle = (i / Math.max(1, tokens.length)) * Math.PI * 2;
@@ -37,7 +69,7 @@ if (box) {
           roughness: 0.25
         });
         const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(Math.cos(angle) * 4.2, Math.sin(angle) * 2.6, Math.sin(angle * 2) * 1.4);
+        mesh.position.set(Math.cos(angle) * 4.4, Math.sin(angle) * 2.7, Math.sin(angle * 2) * 1.6);
         group.add(mesh);
       });
     };
@@ -52,7 +84,12 @@ if (box) {
     new ResizeObserver(resize).observe(box);
 
     build3D(codeEl?.value || "");
-    if (btnEl) btnEl.onclick = () => build3D(codeEl?.value || "");
+    if (btnEl) {
+      btnEl.onclick = () => {
+        syncVizEditor();
+        build3D(codeEl?.value || "");
+      };
+    }
 
     const animate = () => {
       requestAnimationFrame(animate);
