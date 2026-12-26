@@ -24,7 +24,7 @@ const LANG_MAP = {
 function suggestFix(lang, code, errText) {
   if (!errText) return null;
   let fixed = code;
-  let hint = "Check syntax, missing brackets, or variable names near the error line.";
+  let hint = "Check syntax, brackets, imports, or variable names near the error.";
   if (/expected ';'/i.test(errText)) {
     hint = "Missing semicolon (;) detected.";
     fixed = code
@@ -38,7 +38,7 @@ function suggestFix(lang, code, errText) {
       .map((l) => (/^(if|for|while|def|class)\b.*[^:]$/.test(l.trim()) ? `${l}:` : l))
       .join("\n");
   } else if (/not defined|undeclared/i.test(errText)) {
-    hint = "Variable/identifier used before declaration. Check spelling or declare it first.";
+    hint = "Identifier used before declaration or missing header/import.";
   } else if (/Unexpected token|missing \)/i.test(errText)) {
     hint = "Unclosed parenthesis or bracket detected.";
     fixed = `${code})`;
@@ -84,18 +84,37 @@ router.post("/run", async (req, res) => {
   if (!spec) return res.status(400).json({ error: "Unsupported language." });
 
   const t0 = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+
   try {
     const resp = await fetch(RUNNER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({
         language: spec.piston,
         version: spec.version,
-        files: [{ content: code || "" }],
+        files: [{ name: language === "java" ? "Main.java" : undefined, content: code || "" }],
         stdin
       })
     });
-    const data = await resp.json();
+
+    const raw = await resp.text();
+    let data = {};
+    try { data = JSON.parse(raw); } catch { data = { message: raw }; }
+
+    if (!resp.ok) {
+      const msg = data?.message || `Runner HTTP ${resp.status}`;
+      return res.status(502).json({
+        stdout: "",
+        stderr: msg,
+        exitCode: resp.status,
+        elapsedMs: Date.now() - t0,
+        fix: suggestFix(language, code || "", msg)
+      });
+    }
+
     const stdout = data?.run?.stdout || "";
     const stderr = data?.run?.stderr || data?.compile?.stderr || "";
     const fix = stderr ? suggestFix(language, code || "", stderr) : null;
@@ -111,13 +130,16 @@ router.post("/run", async (req, res) => {
 
     res.json({ stdout, stderr, exitCode: data?.run?.code ?? 0, elapsedMs, fix });
   } catch (err) {
+    const msg = err.name === "AbortError" ? "Runner timed out (12s)." : `Runner unavailable: ${err.message}`;
     res.status(502).json({
       stdout: "",
-      stderr: `Runner unavailable: ${err.message}`,
+      stderr: msg,
       exitCode: 1,
       elapsedMs: Date.now() - t0,
-      fix: suggestFix(language, code || "", err.message)
+      fix: suggestFix(language, code || "", msg)
     });
+  } finally {
+    clearTimeout(timer);
   }
 });
 
