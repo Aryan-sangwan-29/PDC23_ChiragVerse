@@ -47,27 +47,42 @@
           <option value="#f8fafc">BG: Paper Light</option>
         </select>
         <select id="txtThemeSel">
-          <option value="#22d3ee">Text: Neon Cyan</option>
-          <option value="#34d399">Text: Emerald Matrix</option>
-          <option value="#fbbf24">Text: Amber Glow</option>
-          <option value="#fb7185">Text: Rose Synth</option>
-          <option value="#93c5fd">Text: Ice Blue</option>
-          <option value="#0f172a">Text: Charcoal (Light BG)</option>
+          <option value="#f8fafc">Mix + White</option>
+          <option value="#38bdf8">Mix + Ice Blue</option>
+          <option value="#4ade80">Mix + Emerald</option>
+          <option value="#fb7185">Mix + Coral Red</option>
+          <option value="#fbbf24">Mix + Amber</option>
+          <option value="#0f172a">Mix + Charcoal (Light BG)</option>
         </select>
         <button id="runBtn" class="btn btn-primary" type="button">Run Code</button>
       </div>
 
-      <textarea id="codeInput" class="code-area" spellcheck="false">console.log("Hello ChiragVerse JS");</textarea>
+      <div class="ide-frame">
+        <div class="ide-topbar">
+          <div class="ide-dots"><i></i><i></i><i></i><strong id="ideLangBadge" style="margin-left:8px;color:#38bdf8">JAVASCRIPT</strong></div>
+          <div class="ide-meta">
+            <span id="cursorPos">Ln 1, Col 1</span>
+            <span>UTF-8</span>
+          </div>
+        </div>
+        <div id="ideBody" class="ide-body">
+          <div id="lineGutter" class="line-gutter"></div>
+          <div class="editor-stage">
+            <pre id="syntaxLayer" class="syntax-layer" aria-hidden="true"></pre>
+            <textarea id="codeInput" class="code-area" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </div>
 
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-          <strong>Output Console</strong>
-          <span id="runMeta" style="color:var(--muted);font-size:12px">Ready</span>
+      <div class="console-card">
+        <div class="console-head">
+          <span class="console-badge">OUTPUT CONSOLE</span>
+          <span id="runMeta" style="color:#94a3b8;font-size:12px;font-family:ui-monospace,monospace">Ready</span>
         </div>
         <pre id="outputBox" class="out-box">Output will appear here...</pre>
         <div id="fixBox" class="fix-box" hidden>
-          <strong style="color:var(--accent3)">Suggested Fix</strong>
-          <p id="fixHint" style="font-size:13px;color:var(--muted);margin:6px 0"></p>
+          <strong style="color:#fbbf24">Suggested Fix</strong>
+          <p id="fixHint" style="font-size:13px;color:#cbd5e1;margin:6px 0"></p>
           <pre id="fixCode" class="out-box"></pre>
         </div>
       </div>
