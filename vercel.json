@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/compiler", "destination": "/compiler.html" },
+    { "source": "/visualizer", "destination": "/visualizer.html" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

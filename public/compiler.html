@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiragVerse — Multi-Language Compiler</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="shell">
+    <nav class="nav">
+      <a class="brand" href="/"><span>ChiragVerse</span></a>
+      <div class="nav-links">
+        <a href="/">Home</a>
+        <a class="active" href="/compiler">Compiler</a>
+        <a href="/visualizer">3D Visualizer</a>
+      </div>
+      <div class="nav-right">
+        <button id="themeBtn" class="btn btn-outline" type="button">Light Mode</button>
+        <button id="logoutBtn" class="btn btn-outline" type="button">Logout</button>
+      </div>
+    </nav>
+
+    <main class="compiler-wrap">
+      <div class="card toolbar">
+        <select id="langSel">
+          <option value="javascript">JavaScript (Node.js)</option>
+          <option value="python">Python 3</option>
+          <option value="c">C (gcc)</option>
+          <option value="cpp">C++ (g++)</option>
+          <option value="java">Java</option>
+          <option value="typescript">TypeScript</option>
+          <option value="go">Go</option>
+          <option value="rust">Rust</option>
+          <option value="php">PHP</option>
+          <option value="ruby">Ruby</option>
+          <option value="sql">SQL (SQLite)</option>
+        </select>
+        <select id="bgThemeSel">
+          <option value="#0b1020">BG: Obsidian</option>
+          <option value="#0f172a">BG: Midnight</option>
+          <option value="#0b1f1a">BG: Forest</option>
+          <option value="#282a36">BG: Dracula</option>
+          <option value="#002b36">BG: Solarized</option>
+          <option value="#1e293b">BG: Slate</option>
+          <option value="#f8fafc">BG: Paper Light</option>
+        </select>
+        <select id="txtThemeSel">
+          <option value="#22d3ee">Text: Neon Cyan</option>
+          <option value="#34d399">Text: Emerald Matrix</option>
+          <option value="#fbbf24">Text: Amber Glow</option>
+          <option value="#fb7185">Text: Rose Synth</option>
+          <option value="#93c5fd">Text: Ice Blue</option>
+          <option value="#0f172a">Text: Charcoal (Light BG)</option>
+        </select>
+        <button id="runBtn" class="btn btn-primary" type="button">Run Code</button>
+      </div>
+
+      <textarea id="codeInput" class="code-area" spellcheck="false">console.log("Hello ChiragVerse JS");</textarea>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+          <strong>Output Console</strong>
+          <span id="runMeta" style="color:var(--muted);font-size:12px">Ready</span>
+        </div>
+        <pre id="outputBox" class="out-box">Output will appear here...</pre>
+        <div id="fixBox" class="fix-box" hidden>
+          <strong style="color:var(--accent3)">Suggested Fix</strong>
+          <p id="fixHint" style="font-size:13px;color:var(--muted);margin:6px 0"></p>
+          <pre id="fixCode" class="out-box"></pre>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>ChiragVerse Compiler</span>
+      <span>Dedicated to Chirag Antil</span>
+    </footer>
+  </div>
+
+  <script src="/js/bg.js"></script>
+  <script src="/js/compiler.js"></script>
+</body>
+</html>

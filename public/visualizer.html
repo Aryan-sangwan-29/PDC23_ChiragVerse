@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiragVerse — 3D Code Visualizer</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="shell">
+    <nav class="nav">
+      <a class="brand" href="/"><span>ChiragVerse</span></a>
+      <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/compiler">Compiler</a>
+        <a class="active" href="/visualizer">3D Visualizer</a>
+      </div>
+      <div class="nav-right">
+        <button id="themeBtn" class="btn btn-outline" type="button">Light Mode</button>
+      </div>
+    </nav>
+
+    <main class="viz-wrap">
+      <div class="card toolbar">
+        <select id="vizLang">
+          <option value="python">Python 3</option>
+          <option value="javascript">JavaScript</option>
+          <option value="cpp">C++</option>
+          <option value="java">Java</option>
+        </select>
+        <input id="vizCode" type="text" style="flex:1" value="for i in range(5): print(i * 2)" />
+        <button id="vizBtn" class="btn btn-primary" type="button">Visualize in 3D</button>
+      </div>
+      <div id="threeBox"></div>
+    </main>
+
+    <footer class="footer">
+      <span>ChiragVerse 3D Visualizer</span>
+      <span>Dedicated to Chirag Antil</span>
+    </footer>
+  </div>
+
+  <script src="/js/bg.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="/js/visualizer.js"></script>
+</body>
+</html>
