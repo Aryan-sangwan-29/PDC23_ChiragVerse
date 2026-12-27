@@ -21,7 +21,8 @@ app.get("/health", (_req, res) => res.json({ ok: true, warm: true }));
 
 function runProc(cmd, args, cwd, stdin = "", timeoutMs = 4500) {
   return new Promise((resolve) => {
-    const child = spawn(cmd, args, { cwd });
+    const env = { ...process.env, GOCACHE: "/tmp/gocache", GOMODCACHE: "/tmp/gomodcache" };
+    const child = spawn(cmd, args, { cwd, env });
     let stdout = "";
     let stderr = "";
     let finished = false;
@@ -77,7 +78,7 @@ app.post("/", async (req, res) => {
       result = await runProc("go", ["run", "main.go"], dir, stdin, 8000);
     } else if (language === "rust") {
       await fs.writeFile(path.join(dir, "main.rs"), code);
-      const comp = await runProc("rustc", ["main.rs", "-O", "-o", "main"], dir, "", 9000);
+      const comp = await runProc("rustc", ["main.rs", "-o", "main"], dir, "", 9000);
       result = comp.exitCode ? comp : await runProc("./main", [], dir, stdin);
     } else if (language === "php") {
       await fs.writeFile(path.join(dir, "main.php"), code);
