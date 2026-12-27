@@ -1,3 +1,13 @@
+const SAMPLES = {
+  javascript: 'console.log("Hello ChiragVerse");\nconsole.log("Factorial 6 =", [1,2,3,4,5,6].reduce((a,b)=>a*b,1));',
+  typescript: 'const msg: string = "Hello TypeScript";\nconsole.log(msg);',
+  sql: 'SELECT "ChiragVerse" AS app, 720 AS factorial_6;',
+  python: 'def fact(n):\n    return 1 if n <= 1 else n * fact(n - 1)\nprint("Factorial 6 =", fact(6))',
+  c: '#include <stdio.h>\nint main(void){\n  printf("Hello C\\n");\n  return 0;\n}',
+  cpp: '#include <iostream>\nusing namespace std;\nint main(){\n  cout << "Hello C++\\n";\n  return 0;\n}',
+  php: '<?php\necho "Hello PHP\n";',
+  ruby: 'puts "Hello Ruby"'
+};
 const codeInput = document.getElementById("codeInput");
 const syntaxLayer = document.getElementById("syntaxLayer");
 const lineGutter = document.getElementById("lineGutter");
