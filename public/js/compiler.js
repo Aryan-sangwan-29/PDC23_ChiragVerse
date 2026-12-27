@@ -223,3 +223,6 @@ document.getElementById("logoutBtn").onclick = () => {
   localStorage.removeItem("cv_token");
   location.href = "/";
 };
+
+// AUTO_DEMO_SEED
+(function(){const el=document.getElementById("codeInput");const sel=document.getElementById("langSel");const map=typeof samples!=="undefined"?samples:(typeof SAMPLES!=="undefined"?SAMPLES:{});if(el&&!el.value.trim()){const k=(sel&&sel.value)||"javascript";el.value=map[k]||map.javascript||"console.log(\"Hello ChiragVerse\");";el.dispatchEvent(new Event("input",{bubbles:true}));}if(sel){sel.addEventListener("change",()=>{const v=map[sel.value];if(el&&v){el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));}});}})();
