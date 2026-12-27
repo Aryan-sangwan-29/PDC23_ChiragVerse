@@ -30,7 +30,8 @@ function renderTrace() {
   lines.forEach((line, idx) => {
     const row = document.createElement("div");
     row.className = "viz-line" + (idx === current ? " active" : idx < current ? " done" : "");
-    row.innerHTML = '<span class="ln">' + (idx + 1) + '</span><span>' + (line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") || " ") + '</span>';
+    const safe = line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    row.innerHTML = '<span class="ln">' + (idx + 1) + '</span><span>' + (safe || " ") + '</span>';
     traceBox.appendChild(row);
   });
 }
@@ -38,10 +39,10 @@ function renderTrace() {
 function describeLine(line) {
   const t = line.trim();
   if (!t) return "Skipping empty line";
-  if (/^(for|while)/.test(t)) return "Loop started: " + t;
-  if (/^(def|function|int main|class)/.test(t)) return "Declared block: " + t;
-  if (/print(|console.log|cout|echo|puts/.test(t)) return "Output statement: " + t;
-  if (/return/.test(t)) return "Returning value: " + t;
+  if (/^(for|while)\b/.test(t)) return "Loop started: " + t;
+  if (/^(def|function|int main|class)\b/.test(t)) return "Declared block: " + t;
+  if (/(print\(|console\.log|cout|echo|puts)/.test(t)) return "Output statement: " + t;
+  if (/return\b/.test(t)) return "Returning value: " + t;
   return "Executed: " + t;
 }
 
