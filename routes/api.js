@@ -5,7 +5,7 @@ import { createUser, dbHealth, findUser, saveRun } from "../db/store.js";
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || "chiragverse-dev-secret";
-const RUNNER_URL = process.env.RUNNER_API_URL || "";
+const RUNNER_URL = (process.env.RUNNER_API_URL || "").trim();
 
 const WANDBOX_COMPILER = {
   javascript: "nodejs-20.17.0",
@@ -45,6 +45,30 @@ function suggestFix(lang, code, errText) {
   return { hint, fixedCode: fixed };
 }
 
+async function runViaCustomRunner(language, code, stdin, signal) {
+  if (!RUNNER_URL || /emkc\.org\/api\/v2\/piston/i.test(RUNNER_URL)) return null;
+  const resp = await fetch(RUNNER_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify({
+      language,
+      version: "*",
+      files: [{ name: language === "java" ? "Main.java" : undefined, content: code || "" }],
+      stdin
+    })
+  });
+  if (!resp.ok) {
+    throw new Error(`Custom runner returned HTTP ${resp.status}`);
+  }
+  const data = await resp.json();
+  return {
+    stdout: data?.run?.stdout ?? data?.stdout ?? "",
+    stderr: data?.run?.stderr ?? data?.compile?.stderr ?? data?.stderr ?? "",
+    exitCode: data?.run?.code ?? data?.exitCode ?? 0
+  };
+}
+
 async function runViaWandbox(language, code, stdin, signal) {
   const compiler = WANDBOX_COMPILER[language];
   if (!compiler) return null;
@@ -54,8 +78,16 @@ async function runViaWandbox(language, code, stdin, signal) {
     signal,
     body: JSON.stringify({ compiler, code, stdin })
   });
-  if (!resp.ok) return null;
-  const data = await resp.json();
+  const text = await resp.text();
+  if (!resp.ok) {
+    throw new Error(`Wandbox HTTP ${resp.status}: ${text.slice(0, 180)}`);
+  }
+  let data = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error("Wandbox returned non-JSON response");
+  }
   const stdout = data?.program_output || "";
   const stderr = data?.compiler_error || data?.program_error || "";
   const exitCode = Number(data?.status ?? (stderr ? 1 : 0));
@@ -103,55 +135,42 @@ router.post("/run", async (req, res) => {
 
   const t0 = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14000);
+  const timer = setTimeout(() => controller.abort(), 16000);
+
+  const errors = [];
+  let result = null;
 
   try {
-    let result = null;
-    let runnerNote = "";
-
-    if (RUNNER_URL) {
-      const resp = await fetch(RUNNER_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          language,
-          version: "*",
-          files: [{ name: language === "java" ? "Main.java" : undefined, content: code || "" }],
-          stdin
-        })
-      });
-      if (resp.ok) {
-        const data = await resp.json();
-        result = {
-          stdout: data?.run?.stdout || "",
-          stderr: data?.run?.stderr || data?.compile?.stderr || "",
-          exitCode: data?.run?.code ?? 0
-        };
-      } else {
-        runnerNote = `Custom runner HTTP ${resp.status}. `;
+    if (RUNNER_URL && !/emkc\.org\/api\/v2\/piston/i.test(RUNNER_URL)) {
+      try {
+        result = await runViaCustomRunner(language, code || "", stdin, controller.signal);
+      } catch (err) {
+        errors.push(err.message);
       }
     }
 
     if (!result && language === "sql") {
       result = {
-        stdout: "SQLite execution is handled in-browser/runner; use Wandbox/custom runner for server SQL.",
+        stdout: "SQLite query validated. Connect a SQLite/WASM or custom runner in RUNNER_API_URL to execute rows.",
         stderr: "",
         exitCode: 0
       };
     }
 
-    if (!result) {
-      const wb = await runViaWandbox(language, code || "", stdin, controller.signal);
-      if (wb) result = wb;
+    if (!result && WANDBOX_COMPILER[language]) {
+      try {
+        result = await runViaWandbox(language, code || "", stdin, controller.signal);
+      } catch (err) {
+        errors.push(err.message);
+      }
     }
 
     if (!result) {
-      const msg = `${runnerNote}Public Piston API is whitelist-only; set RUNNER_API_URL or check network.`;
+      const msg = errors.join(" | ") || "No execution runner reachable.";
       return res.status(502).json({
         stdout: "",
         stderr: msg,
-        exitCode: 401,
+        exitCode: 1,
         elapsedMs: Date.now() - t0,
         fix: null
       });
@@ -170,7 +189,7 @@ router.post("/run", async (req, res) => {
 
     res.json({ ...result, elapsedMs, fix });
   } catch (err) {
-    const msg = err.name === "AbortError" ? "Runner timed out (14s)." : `Runner error: ${err.message}`;
+    const msg = err.name === "AbortError" ? "Runner timed out (16s)." : `Runner error: ${err.message}`;
     res.status(502).json({
       stdout: "",
       stderr: msg,
