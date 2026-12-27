@@ -3,113 +3,98 @@ const syntaxEl = document.getElementById("vizSyntax");
 const gutterEl = document.getElementById("vizGutter");
 const langEl = document.getElementById("vizLang");
 const badgeEl = document.getElementById("vizBadge");
-const btnEl = document.getElementById("vizBtn");
-const box = document.getElementById("threeBox");
+const vizBtn = document.getElementById("vizBtn");
+const stepBtn = document.getElementById("stepBtn");
+const resetBtn = document.getElementById("resetBtn");
+const statusEl = document.getElementById("vizStatus");
+const traceBox = document.getElementById("traceBox");
+const outBox = document.getElementById("vizOut");
 
-function syncVizEditor() {
+let lines = [];
+let current = -1;
+let timer = null;
+
+function syncEditor() {
   if (!codeEl) return;
   const val = codeEl.value || "";
   if (syntaxEl) syntaxEl.textContent = val;
   if (gutterEl) {
-    const lines = val.split("\n").length;
-    gutterEl.innerHTML = Array.from({ length: lines }, (_, i) => "<span>" + (i + 1) + "</span>").join("");
+    const n = val.split("\n").length;
+    gutterEl.innerHTML = Array.from({ length: n }, (_, i) => "<span>" + (i + 1) + "</span>").join("");
   }
 }
 
-function startVisualizer() {
-  syncVizEditor();
-  if (!box) return;
-  const w = Math.max(320, box.clientWidth || 800);
-  const h = Math.max(320, box.clientHeight || 540);
+function renderTrace() {
+  if (!traceBox) return;
+  traceBox.innerHTML = "";
+  lines.forEach((line, idx) => {
+    const row = document.createElement("div");
+    row.className = "viz-line" + (idx === current ? " active" : idx < current ? " done" : "");
+    row.innerHTML = '<span class="ln">' + (idx + 1) + '</span><span>' + (line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") || " ") + '</span>';
+    traceBox.appendChild(row);
+  });
+}
 
-  if (typeof THREE !== "undefined") {
-    box.innerHTML = "";
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 100);
-    camera.position.z = 11;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(w, h);
-    box.appendChild(renderer.domElement);
+function describeLine(line) {
+  const t = line.trim();
+  if (!t) return "Skipping empty line";
+  if (/^(for|while)/.test(t)) return "Loop started: " + t;
+  if (/^(def|function|int main|class)/.test(t)) return "Declared block: " + t;
+  if (/print(|console.log|cout|echo|puts/.test(t)) return "Output statement: " + t;
+  if (/return/.test(t)) return "Returning value: " + t;
+  return "Executed: " + t;
+}
 
-    const light = new THREE.PointLight(0x22d3ee, 2.5, 45);
-    light.position.set(6, 6, 10);
-    scene.add(light, new THREE.AmbientLight(0xffffff, 0.7));
+function loadLines() {
+  lines = (codeEl?.value || "").split("\n");
+  current = -1;
+  if (outBox) outBox.textContent = "Ready to trace " + lines.length + " line(s)...";
+  if (statusEl) statusEl.textContent = "Ready";
+  renderTrace();
+}
 
-    const group = new THREE.Group();
-    scene.add(group);
-    let pulseUntil = 0;
-
-    const build3D = (code) => {
-      while (group.children.length) group.remove(group.children[0]);
-      const tokens = (code || "code").split(/\s+/).filter(Boolean).slice(0, 16);
-      const colors = [0x06b6d4, 0xa855f7, 0xf59e0b, 0x34d399];
-      tokens.forEach((tok, i) => {
-        const angle = (i / Math.max(1, tokens.length)) * Math.PI * 2;
-        const geo = new THREE.OctahedronGeometry(0.45 + (tok.length % 3) * 0.15);
-        const mat = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], metalness: 0.35, roughness: 0.25 });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(Math.cos(angle) * 4.4, Math.sin(angle) * 2.7, Math.sin(angle * 2) * 1.6);
-        group.add(mesh);
-      });
-    };
-
-    build3D(codeEl?.value || "");
-    if (btnEl) {
-      btnEl.onclick = () => {
-        syncVizEditor();
-        build3D(codeEl?.value || "");
-        if (badgeEl && langEl) badgeEl.textContent = langEl.value.toUpperCase();
-        group.scale.set(1.25, 1.25, 1.25);
-        pulseUntil = performance.now() + 700;
-      };
-    }
-
-    const animate = () => {
-      requestAnimationFrame(animate);
-      group.rotation.y += 0.009;
-      group.rotation.x += 0.003;
-      if (performance.now() < pulseUntil) group.scale.lerp(new THREE.Vector3(1.2, 1.2, 1.2), 0.25);
-      else group.scale.lerp(new THREE.Vector3(1, 1, 1), 0.12);
-      renderer.render(scene, camera);
-    };
-    animate();
+function nextStep() {
+  if (!lines.length) loadLines();
+  if (current + 1 >= lines.length) {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (statusEl) statusEl.textContent = "Finished";
     return;
   }
-
-  // Fallback 2D canvas if WebGL/CDN is blocked
-  box.innerHTML = "";
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  box.appendChild(canvas);
-  const ctx = canvas.getContext("2d");
-  let t = 0;
-  const draw = () => {
-    t += 0.03;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const tokens = (codeEl?.value || "code").split(/\s+/).filter(Boolean).slice(0, 14);
-    tokens.forEach((tok, i) => {
-      const a = (i / Math.max(1, tokens.length)) * Math.PI * 2 + t;
-      const x = canvas.width / 2 + Math.cos(a) * 160;
-      const y = canvas.height / 2 + Math.sin(a) * 110;
-      ctx.beginPath();
-      ctx.arc(x, y, 14 + (tok.length % 10), 0, Math.PI * 2);
-      ctx.fillStyle = ["#22d3ee", "#a855f7", "#f59e0b", "#34d399"][i % 4];
-      ctx.fill();
-    });
-    requestAnimationFrame(draw);
-  };
-  draw();
-  if (btnEl) {
-    btnEl.onclick = () => {
-      syncVizEditor();
-      if (badgeEl && langEl) badgeEl.textContent = langEl.value.toUpperCase();
-    };
+  current += 1;
+  renderTrace();
+  const msg = describeLine(lines[current]);
+  if (statusEl) statusEl.textContent = "Line " + (current + 1) + " / " + lines.length;
+  if (outBox) {
+    outBox.textContent = (current === 0 ? "" : outBox.textContent + "\n") + "[Line " + (current + 1) + "] " + msg;
   }
+}
+
+function startAuto() {
+  if (timer) { clearInterval(timer); timer = null; }
+  loadLines();
+  if (badgeEl && langEl) badgeEl.textContent = langEl.value.toUpperCase();
+  nextStep();
+  timer = setInterval(() => {
+    if (current + 1 >= lines.length) {
+      clearInterval(timer);
+      timer = null;
+      if (statusEl) statusEl.textContent = "Finished";
+      return;
+    }
+    nextStep();
+  }, 900);
 }
 
 if (codeEl) {
-  codeEl.addEventListener("input", syncVizEditor);
-  codeEl.addEventListener("scroll", syncVizEditor);
+  codeEl.addEventListener("input", () => { syncEditor(); loadLines(); });
+  codeEl.addEventListener("scroll", syncEditor);
 }
-window.addEventListener("load", () => setTimeout(startVisualizer, 250));
+if (langEl && badgeEl) {
+  langEl.addEventListener("change", () => { badgeEl.textContent = langEl.value.toUpperCase(); });
+}
+if (vizBtn) vizBtn.onclick = startAuto;
+if (stepBtn) stepBtn.onclick = nextStep;
+if (resetBtn) resetBtn.onclick = () => { if (timer) { clearInterval(timer); timer = null; } loadLines(); };
+
+syncEditor();
+loadLines();
