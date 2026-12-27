@@ -14,16 +14,16 @@ const fixBox = document.getElementById("fixBox");
 
 const samples = {
   javascript: 'const title = "ChiragVerse";\nfunction greet(name) {\n  return "Hello " + name;\n}\nconsole.log(greet(title));',
+  typescript: 'const msg: string = "Hello TypeScript";\nconsole.log(msg.toUpperCase());',
+  sql: 'CREATE TABLE dev(id INT, name TEXT);\nINSERT INTO dev VALUES (1, "Chirag"), (2, "Aryan");\nSELECT * FROM dev;',
   python: 'def greet(name):\n    return f"Hello {name}"\n\nfor i in range(1, 4):\n    print(greet("Chirag"), i)',
-  c: '#include <stdio.h>\nint main() {\n  int count = 3;\n  printf("Hello C %d\\n", count);\n  return 0;\n}',
+  c: '#include <stdio.h>\nint main() {\n  printf("Hello C\\n");\n  return 0;\n}',
   cpp: '#include <iostream>\nint main() {\n  std::cout << "Hello C++" << std::endl;\n  return 0;\n}',
   java: 'public class Main {\n  public static void main(String[] args) {\n    System.out.println("Hello Java");\n  }\n}',
-  typescript: 'const msg: string = "Hello TypeScript";\nconsole.log(msg.toUpperCase());',
   go: 'package main\nimport "fmt"\nfunc main() {\n  fmt.Println("Hello Go")\n}',
-  rust: 'fn main() {\n  let msg = "Hello Rust";\n  println!("{}", msg);\n}',
-  php: '<?php\n$name = "ChiragVerse";\necho "Hello " . $name . "\\n";\n?>',
-  ruby: 'def greet(name)\n  puts "Hello #{name}"\nend\ngreet("Ruby")',
-  sql: 'CREATE TABLE IF NOT EXISTS dev(id INT, name TEXT);\nINSERT INTO dev VALUES (1, "Chirag");\nSELECT * FROM dev;'
+  rust: 'fn main() {\n  println!("Hello Rust");\n}',
+  php: '<?php\necho "Hello PHP\\n";\n?>',
+  ruby: 'puts "Hello Ruby"'
 };
 
 const KW_SET = new Set([
@@ -56,51 +56,29 @@ function highlightCode(text, baseColor) {
     const nextChar = text[tokenRegex.lastIndex] || "";
     const esc = escapeHtml(tok);
 
-    if (/^(\/\/|#|--)/.test(tok)) {
-      out += `<span class="tok-cmt">${esc}</span>`;
-    } else if (/^["'`]/.test(tok)) {
-      out += `<span class="tok-str">${esc}</span>`;
-    } else if (/^\d/.test(tok)) {
-      out += `<span class="tok-num">${esc}</span>`;
-    } else if (KW_SET.has(tok)) {
-      out += `<span class="tok-kw">${esc}</span>`;
-    } else if (/^[A-Za-z_]/.test(tok) && nextChar === "(") {
-      out += `<span class="tok-fn">${esc}</span>`;
-    } else if (/^[=+\-*/<>!&|?:;{}()[\]]/.test(tok)) {
-      out += `<span class="tok-op">${esc}</span>`;
-    } else {
-      out += `<span style="color:${baseColor}">${esc}</span>`;
-    }
+    if (/^(\/\/|#|--)/.test(tok)) out += `<span class="tok-cmt">${esc}</span>`;
+    else if (/^["'`]/.test(tok)) out += `<span class="tok-str">${esc}</span>`;
+    else if (/^\d/.test(tok)) out += `<span class="tok-num">${esc}</span>`;
+    else if (KW_SET.has(tok)) out += `<span class="tok-kw">${esc}</span>`;
+    else if (/^[A-Za-z_]/.test(tok) && nextChar === "(") out += `<span class="tok-fn">${esc}</span>`;
+    else if (/^[=+\-*/<>!&|?:;{}()[\]]/.test(tok)) out += `<span class="tok-op">${esc}</span>`;
+    else out += `<span style="color:${baseColor}">${esc}</span>`;
     last = tokenRegex.lastIndex;
   }
 
-  if (last < text.length) {
-    out += `<span style="color:${baseColor}">${escapeHtml(text.slice(last))}</span>`;
-  }
+  if (last < text.length) out += `<span style="color:${baseColor}">${escapeHtml(text.slice(last))}</span>`;
   return out;
-}
-
-function getActiveLineIndex() {
-  const before = codeInput.value.slice(0, codeInput.selectionStart || 0);
-  return before.split("\n").length - 1;
 }
 
 function updateGutterAndHighlight() {
   const text = codeInput.value;
   const lines = text.split("\n");
-  const activeIdx = getActiveLineIndex();
+  const activeIdx = text.slice(0, codeInput.selectionStart || 0).split("\n").length - 1;
   const pos = text.slice(0, codeInput.selectionStart || 0).split("\n");
 
-  lineGutter.innerHTML = lines
-    .map((_, i) => `<div class="${i === activeIdx ? "active-line" : ""}">${i + 1}</div>`)
-    .join("");
-
+  lineGutter.innerHTML = lines.map((_, i) => `<div class="${i === activeIdx ? "active-line" : ""}">${i + 1}</div>`).join("");
   syntaxLayer.innerHTML = highlightCode(text, txtSel.value);
   if (cursorPos) cursorPos.textContent = `Ln ${pos.length}, Col ${pos[pos.length - 1].length + 1}`;
-  syncScroll();
-}
-
-function syncScroll() {
   syntaxLayer.scrollTop = codeInput.scrollTop;
   syntaxLayer.scrollLeft = codeInput.scrollLeft;
   lineGutter.scrollTop = codeInput.scrollTop;
@@ -116,81 +94,116 @@ const applyEditor = () => {
   updateGutterAndHighlight();
 };
 
+function runLocalJs(code) {
+  const logs = [];
+  const safeConsole = { log: (...a) => logs.push(a.map((x) => (typeof x === "object" ? JSON.stringify(x) : String(x))).join(" ")) };
+  const stripped = code
+    .replace(/:\s*(string|number|boolean|any|void)\b/g, "")
+    .replace(/interface\s+\w+\s*\{[\s\S]*?\}/g, "");
+  const fn = new Function("console", stripped);
+  fn(safeConsole);
+  return logs.join("\n") || "(no output)";
+}
+
+function runLocalSql(sql) {
+  const tables = {};
+  const stmts = sql.split(";").map((s) => s.trim()).filter(Boolean);
+  const out = [];
+  for (const s of stmts) {
+    const createM = s.match(/^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(\w+)\s*\((.+)\)$/i);
+    if (createM) {
+      const cols = createM[2].split(",").map((c) => c.trim().split(/\s+/)[0]);
+      tables[createM[1]] = { cols, rows: [] };
+      out.push(`Table ${createM[1]} ready`);
+      continue;
+    }
+    const insM = s.match(/^INSERT INTO\s+(\w+)\s+VALUES\s+(.+)$/i);
+    if (insM && tables[insM[1]]) {
+      const tuples = [...insM[2].matchAll(/\(([^)]+)\)/g)];
+      for (const t of tuples) {
+        const vals = t[1].split(",").map((v) => v.trim().replace(/^["']|["']$/g, ""));
+        tables[insM[1]].rows.push(vals);
+      }
+      out.push(`Inserted ${tuples.length} row(s)`);
+      continue;
+    }
+    const selM = s.match(/^SELECT\s+\*\s+FROM\s+(\w+)$/i);
+    if (selM && tables[selM[1]]) {
+      const tbl = tables[selM[1]];
+      out.push(tbl.cols.join(" | "));
+      tbl.rows.forEach((r) => out.push(r.join(" | ")));
+    }
+  }
+  return out.join("\n") || "OK";
+}
+
 bgSel.onchange = applyEditor;
 txtSel.onchange = applyEditor;
-
 langSel.onchange = (e) => {
-  const lang = e.target.value;
-  codeInput.value = samples[lang] || "";
-  if (ideLangBadge) ideLangBadge.textContent = lang.toUpperCase();
+  codeInput.value = samples[e.target.value] || "";
+  if (ideLangBadge) ideLangBadge.textContent = e.target.value.toUpperCase();
   clearConsole("Ready");
   updateGutterAndHighlight();
 };
-
 codeInput.addEventListener("input", () => {
   if (!codeInput.value.trim()) clearConsole("Cleared");
   updateGutterAndHighlight();
 });
 codeInput.addEventListener("click", updateGutterAndHighlight);
 codeInput.addEventListener("keyup", updateGutterAndHighlight);
-codeInput.addEventListener("scroll", syncScroll);
-
-codeInput.addEventListener("keydown", (e) => {
-  if (e.key === "Tab") {
-    e.preventDefault();
-    const start = codeInput.selectionStart;
-    const end = codeInput.selectionEnd;
-    codeInput.value = `${codeInput.value.slice(0, start)}  ${codeInput.value.slice(end)}`;
-    codeInput.selectionStart = codeInput.selectionEnd = start + 2;
-    updateGutterAndHighlight();
-  }
-});
+codeInput.addEventListener("scroll", updateGutterAndHighlight);
 
 if (!codeInput.value.trim()) codeInput.value = samples.javascript;
 if (ideLangBadge) ideLangBadge.textContent = langSel.value.toUpperCase();
 applyEditor();
 
 runBtn.onclick = async () => {
-  if (!codeInput.value.trim()) {
-    clearConsole("Empty code");
-    return;
-  }
+  const lang = langSel.value;
+  const code = codeInput.value;
+  if (!code.trim()) return clearConsole("Empty code");
+
   runBtn.disabled = true;
   clearConsole("Running...");
+  const t0 = performance.now();
 
   try {
-    const headers = { "Content-Type": "application/json" };
-    const token = localStorage.getItem("cv_token");
-    if (token) headers.Authorization = `Bearer ${token}`;
+    if (lang === "javascript" || lang === "typescript") {
+      const stdout = runLocalJs(code);
+      if (runMeta) runMeta.textContent = `${Math.round(performance.now() - t0)}ms • exit 0 • instant-local`;
+      outputBox.textContent = stdout;
+      return;
+    }
+    if (lang === "sql") {
+      const stdout = runLocalSql(code);
+      if (runMeta) runMeta.textContent = `${Math.round(performance.now() - t0)}ms • exit 0 • instant-sql`;
+      outputBox.textContent = stdout;
+      return;
+    }
 
+    const controller = new AbortController();
+    const abortId = setTimeout(() => controller.abort(), 2500);
     const res = await fetch("/api/run", {
       method: "POST",
-      headers,
-      body: JSON.stringify({ language: langSel.value, code: codeInput.value })
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({ language: lang, code })
     });
-    const text = await res.text();
-    let data = {};
-    try { data = JSON.parse(text); } catch { data = { stderr: text || "Invalid JSON response" }; }
-
-    const engineNote = data.compiler ? ` • ${data.compiler}` : "";
-    if (runMeta) runMeta.textContent = `${data.elapsedMs || 0}ms • exit ${data.exitCode ?? res.status}${engineNote}`;
-
+    clearTimeout(abortId);
+    const data = await res.json();
+    if (runMeta) runMeta.textContent = `${data.elapsedMs || 0}ms • exit ${data.exitCode ?? res.status}`;
     if (data.stderr) {
       outputBox.classList.add("is-error");
-      outputBox.textContent = `ERROR:\n${data.stderr}\n${data.stdout || ""}`;
+      outputBox.textContent = `ERROR:\n${data.stderr}`;
     } else {
       outputBox.textContent = data.stdout || "(no output)";
     }
-
-    if (data.fix) {
-      document.getElementById("fixHint").textContent = data.fix.hint;
-      document.getElementById("fixCode").textContent = data.fix.fixedCode;
-      fixBox.hidden = false;
-    }
   } catch (err) {
     outputBox.classList.add("is-error");
-    if (runMeta) runMeta.textContent = "Failed";
-    outputBox.textContent = `Network error: ${err.message}`;
+    if (runMeta) runMeta.textContent = "Timeout / Error";
+    outputBox.textContent =
+      err.name === "AbortError"
+        ? "Cancelled after 2.5s (public compiler queue too slow). Use JS/TS/SQL instant mode or attach a dedicated RUNNER_API_URL."
+        : err.message;
   } finally {
     runBtn.disabled = false;
   }
