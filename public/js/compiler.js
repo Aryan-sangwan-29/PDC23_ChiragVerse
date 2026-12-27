@@ -71,7 +71,12 @@ function clearConsole(msg = "Output will appear here...") {
   outputBox.textContent = msg;
 }
 
+let __cvRaf = 0;
 function syncUI() {
+  if (__cvRaf) return;
+  __cvRaf = requestAnimationFrame(() => { __cvRaf = 0; __syncUINow(); });
+}
+function __syncUINow() {
   if (!codeInput) return;
   const val = codeInput.value || "";
   const bgTheme = matchTheme(bgSel && bgSel.value, BG_THEMES, BG_THEMES.obsidian);
@@ -151,7 +156,28 @@ if (bgSel) bgSel.addEventListener("change", syncUI);
 if (txtSel) txtSel.addEventListener("change", syncUI);
 
 if (runBtn) {
-  runBtn.onclick = async () => {
+  
+async function runPyodideFallback(code) {
+  if (typeof window.loadPyodide !== "function") {
+    await new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+      sc.onload = resolve;
+      sc.onerror = () => reject(new Error("Pyodide CDN blocked"));
+      document.head.appendChild(sc);
+    });
+  }
+  if (!window.__cvPyodide) {
+    window.__cvPyodide = await window.loadPyodide();
+  }
+  const py = window.__cvPyodide;
+  py.runPython("import sys, io\n__buf = io.StringIO()\nsys.stdout = __buf\nsys.stderr = __buf");
+  await py.runPythonAsync(code);
+  const out = py.runPython("__buf.getvalue()");
+  return String(out || "(no output)");
+}
+
+runBtn.onclick = async () => {
     const lang = getLangKey(langSel && langSel.value);
     const code = (codeInput && codeInput.value) || "";
     if (!code.trim()) return clearConsole("Empty code");
@@ -171,9 +197,15 @@ if (runBtn) {
         if (runMeta) runMeta.textContent = Math.round(performance.now() - t0) + "ms • instant-sql";
         return;
       }
+      if (lang === "python" && code.length > 600) {
+        const out = await runPyodideFallback(code);
+        outputBox.textContent = out;
+        if (runMeta) runMeta.textContent = Math.round(performance.now() - t0) + "ms • pyodide-local";
+        return;
+      }
 
       const controller = new AbortController();
-      const id = setTimeout(() => controller.abort(), 28000);
+      const id = setTimeout(() => controller.abort(), 9000);
       const res = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -192,6 +224,15 @@ if (runBtn) {
         if (runMeta) runMeta.textContent = (data.elapsedMs || 0) + "ms • exit " + (data.exitCode ?? 1);
       }
     } catch (err) {
+      if (lang === "python") {
+        try {
+          outputBox.classList.remove("is-error");
+          const out = await runPyodideFallback(code);
+          outputBox.textContent = out;
+          if (runMeta) runMeta.textContent = Math.round(performance.now() - t0) + "ms • pyodide-fallback";
+          return;
+        } catch (_) {}
+      }
       outputBox.classList.add("is-error");
       outputBox.textContent = "ERROR:\n" + err.message;
       if (runMeta) runMeta.textContent = "Failed";
