@@ -22,8 +22,6 @@ const samples = {
   c: '#include <stdio.h>\nint main() {\n  printf("Hello C\\n");\n  return 0;\n}',
   cpp: '#include <iostream>\nint main() {\n  std::cout << "Hello C++" << std::endl;\n  return 0;\n}',
   java: 'public class Main {\n  public static void main(String[] args) {\n    System.out.println("Hello Java");\n  }\n}',
-  go: 'package main\nimport "fmt"\nfunc main() {\n  fmt.Println("Hello Go")\n}',
-  rust: 'fn main() {\n  println!("Hello Rust");\n}',
   php: '<?php\necho "Hello PHP\\n";\n?>',
   ruby: 'puts "Hello Ruby"'
 };
