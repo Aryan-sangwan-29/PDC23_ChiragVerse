@@ -49,8 +49,6 @@ const SUPPORTED_LANGS = [
   "c",
   "cpp",
   "java",
-  "go",
-  "rust",
   "php",
   "ruby"
 ];
