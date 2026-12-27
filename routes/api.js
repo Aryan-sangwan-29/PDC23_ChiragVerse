@@ -11,19 +11,21 @@ const EXTRA_RUNNERS = (process.env.EXTRA_RUNNER_URLS || "")
   .map((s) => s.trim())
   .filter(Boolean);
 
-const SUPPORTED_LANGS = [
-  "javascript",
-  "typescript",
-  "sql",
-  "python",
-  "c",
-  "cpp",
-  "java",
-  "go",
-  "rust",
-  "php",
-  "ruby"
-];
+const JUDGE0_HOST = (process.env.JUDGE0_API_HOST || "judge0-ce.p.rapidapi.com").trim();
+const JUDGE0_KEY = (process.env.JUDGE0_API_KEY || "").trim();
+
+const JUDGE0_LANG_ID = {
+  c: 50,          // C (GCC 9.2.0)
+  cpp: 54,        // C++ (GCC 9.2.0)
+  java: 62,       // Java (OpenJDK 13.0.1)
+  go: 60,         // Go (1.13.5)
+  rust: 73,       // Rust (1.40.0)
+  php: 68,        // PHP (7.4.1)
+  ruby: 72,       // Ruby (2.7.0)
+  python: 71,     // Python (3.8.1)
+  javascript: 63, // JavaScript (Node.js 12.14.0)
+  typescript: 74  // TypeScript (3.7.4)
+};
 
 const LANG_PREFIXES = {
   javascript: ["nodejs", "node"],
@@ -38,13 +40,95 @@ const LANG_PREFIXES = {
   ruby: ["ruby"]
 };
 
+const SUPPORTED_LANGS = [
+  "javascript",
+  "typescript",
+  "sql",
+  "python",
+  "c",
+  "cpp",
+  "java",
+  "go",
+  "rust",
+  "php",
+  "ruby"
+];
+
 let wandboxCache = { list: null, expiresAt: 0 };
+
+function suggestFix(lang, code, errText) {
+  if (!errText) return null;
+  let hint = "Check syntax, brackets, imports, or variable names.";
+  let fixedCode = code;
+  if (/expected ';'/i.test(errText)) {
+    hint = "Missing semicolon (;) detected.";
+    fixedCode = code
+      .split("\n")
+      .map((l) => (l.trim() && !/[;{}]$/.test(l.trim()) ? `${l};` : l))
+      .join("\n");
+  } else if (/SyntaxError/i.test(errText) && lang === "python") {
+    hint = "Check missing colons (:) or indentation in Python.";
+  }
+  return { hint, fixedCode };
+}
+
+async function runViaJudge0(language, code, stdin, signal) {
+  const language_id = JUDGE0_LANG_ID[language];
+  if (!JUDGE0_KEY || !language_id) return null;
+
+  const url = `https://${JUDGE0_HOST}/submissions?base64_encoded=false&wait=true`;
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-RapidAPI-Key": JUDGE0_KEY,
+      "X-RapidAPI-Host": JUDGE0_HOST
+    },
+    signal,
+    body: JSON.stringify({
+      language_id,
+      source_code: code || "",
+      stdin: stdin || ""
+    })
+  });
+
+  const text = await resp.text();
+  if (!resp.ok) throw new Error(`Judge0 HTTP ${resp.status}: ${text.slice(0, 140)}`);
+
+  const data = JSON.parse(text);
+  const stdout = data?.stdout || "";
+  const stderr = data?.stderr || data?.compile_output || data?.message || "";
+  const exitCode = Number(data?.exit_code ?? (stderr ? 1 : 0));
+  return { stdout, stderr, exitCode, compiler: "judge0-ce" };
+}
+
+async function callEndpoint(url, payload, signal) {
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify(payload)
+  });
+  const text = await resp.text();
+  if (!resp.ok) throw new Error(`${new URL(url).hostname} HTTP ${resp.status}`);
+  const data = JSON.parse(text);
+  const stdout = data?.run?.stdout ?? data?.stdout ?? data?.program_output ?? "";
+  const stderr =
+    data?.run?.stderr ??
+    data?.compile?.stderr ??
+    data?.stderr ??
+    data?.compiler_error ??
+    data?.program_error ??
+    "";
+  const exitCode = Number(data?.run?.code ?? data?.exitCode ?? data?.status ?? (stderr ? 1 : 0));
+  return { stdout, stderr, exitCode, compiler: new URL(url).hostname };
+}
 
 async function getWandboxList(signal) {
   if (wandboxCache.list && Date.now() < wandboxCache.expiresAt) return wandboxCache.list;
-  const r = await fetch("https://wandbox.org/api/list.json", { signal });
-  if (!r.ok) return null;
-  const list = await r.json();
+  const resp = await fetch("https://wandbox.org/api/list.json", { signal });
+  if (!resp.ok) return null;
+  const list = await resp.json();
   if (!Array.isArray(list)) return null;
   wandboxCache = { list, expiresAt: Date.now() + 10 * 60 * 1000 };
   return list;
@@ -68,42 +152,18 @@ function pickCompiler(language, list) {
   return null;
 }
 
-async function callEndpoint(url, payload, signal) {
-  const r = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    signal,
-    body: JSON.stringify(payload)
-  });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`${new URL(url).hostname} HTTP ${r.status}`);
-  let data = {};
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error(`${new URL(url).hostname} invalid JSON`);
-  }
-  const stdout = data?.run?.stdout ?? data?.stdout ?? data?.program_output ?? "";
-  const stderr = data?.run?.stderr ?? data?.compile?.stderr ?? data?.stderr ?? data?.compiler_error ?? data?.program_error ?? "";
-  if (/catatonit|failed to exec pid1/i.test(stderr)) {
-    throw new Error(`${new URL(url).hostname} container runtime error`);
-  }
-  const exitCode = Number(data?.run?.code ?? data?.exitCode ?? data?.status ?? (stderr ? 1 : 0));
-  return { stdout, stderr, exitCode, compiler: new URL(url).hostname };
-}
-
 async function callWandbox(language, code, stdin, signal) {
   const list = await getWandboxList(signal);
   const compiler = pickCompiler(language, list);
   if (!compiler) throw new Error(`No Wandbox compiler for ${language}`);
-  const r = await fetch("https://wandbox.org/api/compile.json", {
+  const resp = await fetch("https://wandbox.org/api/compile.json", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal,
     body: JSON.stringify({ compiler, code, stdin })
   });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`wandbox HTTP ${r.status}`);
+  const text = await resp.text();
+  if (!resp.ok) throw new Error(`wandbox HTTP ${resp.status}`);
   const data = JSON.parse(text);
   const stdout = data?.program_output || "";
   const stderr = data?.compiler_error || data?.program_error || "";
@@ -113,20 +173,15 @@ async function callWandbox(language, code, stdin, signal) {
   return { stdout, stderr, exitCode: Number(data?.status ?? (stderr ? 1 : 0)), compiler };
 }
 
-function suggestFix(lang, code, errText) {
-  if (!errText) return null;
-  let hint = "Check syntax, brackets, imports, or variable names.";
-  let fixedCode = code;
-  if (/expected ';'/i.test(errText)) {
-    hint = "Missing semicolon (;) detected.";
-    fixedCode = code.split("\n").map((l) => (l.trim() && !/[;{}]$/.test(l.trim()) ? `${l};` : l)).join("\n");
-  } else if (/SyntaxError/i.test(errText) && lang === "python") {
-    hint = "Check missing colons (:) or indentation in Python.";
-  }
-  return { hint, fixedCode };
-}
+router.get("/health", async (_req, res) => {
+  const health = await dbHealth();
+  res.json({
+    ...health,
+    judge0Configured: Boolean(JUDGE0_KEY),
+    customRunnerConfigured: Boolean(RUNNER_URL)
+  });
+});
 
-router.get("/health", async (_req, res) => res.json(await dbHealth()));
 router.get("/languages", (_req, res) => res.json({ languages: SUPPORTED_LANGS }));
 
 router.post("/auth/register", async (req, res) => {
@@ -160,11 +215,13 @@ router.post("/auth/login", async (req, res) => {
 
 router.post("/run", async (req, res) => {
   const { language, code, stdin = "" } = req.body || {};
-  if (!SUPPORTED_LANGS.includes(language)) return res.status(400).json({ error: "Unsupported language." });
+  if (!SUPPORTED_LANGS.includes(language)) {
+    return res.status(400).json({ error: "Unsupported language." });
+  }
 
   const t0 = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3200);
+  const timer = setTimeout(() => controller.abort("Runner timeout (15s)"), 15000);
 
   const payload = {
     language,
@@ -174,6 +231,9 @@ router.post("/run", async (req, res) => {
   };
 
   const candidates = [];
+  if (JUDGE0_KEY && JUDGE0_LANG_ID[language]) {
+    candidates.push(runViaJudge0(language, code || "", stdin, controller.signal));
+  }
   for (const u of [RUNNER_URL, ...EXTRA_RUNNERS]) {
     if (u && !/emkc\.org\/api\/v2\/piston/i.test(u)) {
       candidates.push(callEndpoint(u, payload, controller.signal));
@@ -198,13 +258,15 @@ router.post("/run", async (req, res) => {
 
     res.json({ ...result, elapsedMs, fix });
   } catch (err) {
-    const reasons = Array.isArray(err?.errors) ? err.errors.map((e) => e.message).join(" | ") : err.message;
+    const reasons = Array.isArray(err?.errors)
+      ? err.errors.map((e) => e?.message || String(e)).join(" | ")
+      : err?.message || "Runner failed";
     res.status(504).json({
       stdout: "",
-      stderr: `All configured APIs failed/slow within 3.2s (${reasons}). Use JS/TS/SQL instant mode or Python WASM fallback.`,
+      stderr: reasons,
       exitCode: 1,
       elapsedMs: Date.now() - t0,
-      fix: null
+      fix: suggestFix(language, code || "", reasons)
     });
   } finally {
     clearTimeout(timer);
