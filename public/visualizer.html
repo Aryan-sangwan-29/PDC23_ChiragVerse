@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiragVerse — 3D Code Visualizer</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="shell">
+    <nav class="nav">
+      <a class="brand" href="/"><span>ChiragVerse</span></a>
+      <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/compiler">Compiler</a>
+        <a class="active" href="/visualizer">3D Visualizer</a>
+      </div>
+      <div class="nav-right">
+        <button id="themeBtn" class="btn btn-outline" type="button">Light Mode</button>
+      </div>
+    </nav>
+
+    <main class="viz-wrap">
+      <div class="card toolbar">
+        <select id="vizLang">
+          <option value="python">Python 3</option>
+          <option value="javascript">JavaScript</option>
+          <option value="cpp">C++</option>
+          <option value="java">Java</option>
+        </select>
+        <button id="vizBtn" class="btn btn-primary" type="button">Visualize in 3D</button>
+      </div>
+
+      <!-- Large Code Editor Div on Top -->
+      <div class="ide-frame">
+        <div class="ide-topbar">
+          <div class="ide-dots"><i></i><i></i><i></i><strong id="vizBadge" style="margin-left:8px;color:#38bdf8">PYTHON</strong></div>
+          <div class="ide-meta"><span>3D SOURCE</span><span>UTF-8</span></div>
+        </div>
+        <div id="vizIdeBody" class="ide-body" style="height:260px;--editor-bg:#0b1020;--gutter-bg:#070b14;--gutter-fg:#64748b;">
+          <div id="vizGutter" class="line-gutter"></div>
+          <div class="editor-stage">
+            <pre id="vizSyntax" class="syntax-layer" aria-hidden="true"></pre>
+            <textarea id="vizCode" class="code-area" spellcheck="false">for i in range(1, 6):
+    print("Node:", i * 2)
+def compute(n):
+    return n * n</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Large 3D Visualizer Below -->
+      <div id="threeBox" style="height:540px;"></div>
+    </main>
+
+    <footer class="footer">
+      <span>ChiragVerse 3D Visualizer</span>
+      <span>Dedicated to Chirag Antil</span>
+    </footer>
+  </div>
+
+  <script src="/js/bg.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="/js/visualizer.js"></script>
+</body>
+</html>

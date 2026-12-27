@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiragVerse — Polyglot Compiler & 3D Visualizer</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="shell">
+    <nav class="nav">
+      <a class="brand" href="/"><span>ChiragVerse</span></a>
+      <div class="nav-links">
+        <a class="active" href="/">Home</a>
+        <a href="/compiler">Compiler</a>
+        <a href="/visualizer">3D Visualizer</a>
+      </div>
+      <div class="nav-right">
+        <button id="themeBtn" class="btn btn-outline" type="button">Light Mode</button>
+      </div>
+    </nav>
+
+    <main class="hero">
+      <div>
+        <div class="dedication">Dedicated to my brother Chirag Antil</div>
+        <h1>ChiragVerse: Multi-Language Compiler &amp; 3D Code Universe</h1>
+        <p>Run 11 languages (JavaScript, Python 3, C, C++, Java, TypeScript, Go, Rust, PHP, Ruby, SQL) with 7 editor backgrounds, 6 code text themes, auto error-fix suggestions, and an interactive 3D visualizer.</p>
+      </div>
+
+      <div class="card">
+        <h2 id="authTitle" style="margin:0">Login to ChiragVerse</h2>
+        <form id="authForm" class="auth-form">
+          <input id="authName" type="text" placeholder="Full Name" hidden />
+          <input id="authEmail" type="email" placeholder="Email Address" required />
+          <input id="authPassword" type="password" placeholder="Password (6+ chars)" required />
+          <button id="authSubmit" class="btn btn-primary" type="submit">Login &amp; Open Compiler</button>
+        </form>
+        <p id="authErr" style="color:#fb7185;font-size:13px" hidden></p>
+        <button id="authToggle" class="link-btn" type="button">New user? Create an account</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>ChiragVerse • Dedicated to Chirag Antil</span>
+      <span>11 Languages • 3D Visualizer • Neon Ready</span>
+    </footer>
+  </div>
+
+  <script src="/js/bg.js"></script>
+  <script>
+    let mode = "login";
+    const toggle = document.getElementById("authToggle");
+    toggle.onclick = () => {
+      mode = mode === "login" ? "register" : "login";
+      document.getElementById("authTitle").textContent = mode === "login" ? "Login to ChiragVerse" : "Create Account";
+      document.getElementById("authSubmit").textContent = mode === "login" ? "Login & Open Compiler" : "Create Account";
+      document.getElementById("authName").hidden = mode === "login";
+      toggle.textContent = mode === "login" ? "New user? Create an account" : "Already have an account? Login";
+    };
+    document.getElementById("authForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("authErr");
+      err.hidden = true;
+      const res = await fetch(`/api/auth/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("authName").value,
+          email: document.getElementById("authEmail").value,
+          password: document.getElementById("authPassword").value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.error || "Failed";
+        err.hidden = false;
+        return;
+      }
+      localStorage.setItem("cv_token", data.token);
+      localStorage.setItem("cv_user", JSON.stringify(data.user));
+      location.href = "/compiler";
+    };
+  </script>
+</body>
+</html>

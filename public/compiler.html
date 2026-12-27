@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiragVerse — Multi-Language Compiler</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="shell">
+    <nav class="nav">
+      <a class="brand" href="/"><span>ChiragVerse</span></a>
+      <div class="nav-links">
+        <a href="/">Home</a>
+        <a class="active" href="/compiler">Compiler</a>
+        <a href="/visualizer">3D Visualizer</a>
+      </div>
+      <div class="nav-right">
+        <button id="themeBtn" class="btn btn-outline" type="button">Light Mode</button>
+        <button id="logoutBtn" class="btn btn-outline" type="button">Logout</button>
+      </div>
+    </nav>
+
+    <main class="compiler-wrap">
+      <div class="card toolbar">
+        <select id="langSel">
+          <option value="javascript">JavaScript (Instant Local)</option>
+          <option value="typescript">TypeScript (Instant Local)</option>
+          <option value="sql">SQL (Instant Local)</option>
+          <option value="python">Python 3 (Multi-API + Pyodide)</option>
+          <option value="c">C (Multi-API)</option>
+          <option value="cpp">C++ (Multi-API)</option>
+          <option value="java">Java (Multi-API)</option>
+          <option value="go">Go (Multi-API)</option>
+          <option value="rust">Rust (Multi-API)</option>
+          <option value="php">PHP (Multi-API)</option>
+          <option value="ruby">Ruby (Multi-API)</option>
+        </select>
+        <select id="bgThemeSel">
+          <option value="#0b1020">BG: Obsidian</option>
+          <option value="#0f172a">BG: Midnight</option>
+          <option value="#0b1f1a">BG: Forest</option>
+          <option value="#282a36">BG: Dracula</option>
+          <option value="#002b36">BG: Solarized</option>
+          <option value="#1e293b">BG: Slate</option>
+          <option value="#f8fafc">BG: Paper Light</option>
+        </select>
+        <select id="txtThemeSel">
+          <option value="#f8fafc">Mix + White</option>
+          <option value="#38bdf8">Mix + Ice Blue</option>
+          <option value="#4ade80">Mix + Emerald</option>
+          <option value="#fb7185">Mix + Coral Red</option>
+          <option value="#fbbf24">Mix + Amber</option>
+          <option value="#0f172a">Mix + Charcoal (Light BG)</option>
+        </select>
+        <button id="runBtn" class="btn btn-primary" type="button">Run Code</button>
+      </div>
+
+      <div class="ide-frame">
+        <div class="ide-topbar">
+          <div class="ide-dots"><i></i><i></i><i></i><strong id="ideLangBadge" style="margin-left:8px;color:#38bdf8">JAVASCRIPT</strong></div>
+          <div class="ide-meta">
+            <span id="cursorPos">Ln 1, Col 1</span>
+            <span>UTF-8</span>
+          </div>
+        </div>
+        <div id="ideBody" class="ide-body">
+          <div id="lineGutter" class="line-gutter"></div>
+          <div class="editor-stage">
+            <pre id="syntaxLayer" class="syntax-layer" aria-hidden="true"></pre>
+            <textarea id="codeInput" class="code-area" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="console-card">
+        <div class="console-head">
+          <span class="console-badge">OUTPUT CONSOLE</span>
+          <span id="runMeta" style="color:#94a3b8;font-size:12px;font-family:ui-monospace,monospace">Ready</span>
+        </div>
+        <pre id="outputBox" class="out-box">Output will appear here...</pre>
+        <div id="fixBox" class="fix-box" hidden>
+          <strong style="color:#fbbf24">Suggested Fix</strong>
+          <p id="fixHint" style="font-size:13px;color:#cbd5e1;margin:6px 0"></p>
+          <pre id="fixCode" class="out-box"></pre>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>ChiragVerse Compiler</span>
+      <span>Dedicated to Chirag Antil</span>
+    </footer>
+  </div>
+
+  <script src="/js/bg.js"></script>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+  <script src="/js/compiler.js"></script>
+</body>
+</html>
