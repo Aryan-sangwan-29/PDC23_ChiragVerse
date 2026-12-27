@@ -105,7 +105,10 @@ function __syncUINow() {
 
   if (lineGutter) {
     const lines = val.split("\n").length;
-    lineGutter.innerHTML = Array.from({ length: lines  }, (_, i) => "<span>" + (i + 1) + "</span>").join("\n");
+    if (lineGutter.dataset.lines !== String(lines)) {
+      lineGutter.dataset.lines = String(lines);
+      lineGutter.innerHTML = Array.from({ length: lines }, (_, i) => "<span>" + (i + 1) + "</span>").join("\n");
+    }
     lineGutter.scrollTop = codeInput.scrollTop;
   }
 
@@ -139,7 +142,15 @@ if (codeInput) {
     codeInput.value = SAMPLES[k] || SAMPLES.javascript;
   }
   codeInput.addEventListener("input", syncUI);
-  codeInput.addEventListener("scroll", syncUI);
+  codeInput.addEventListener("scroll", () => {
+    if (syntaxLayer) {
+      syntaxLayer.scrollTop = codeInput.scrollTop;
+      syntaxLayer.scrollLeft = codeInput.scrollLeft;
+    }
+    if (lineGutter) {
+      lineGutter.scrollTop = codeInput.scrollTop;
+    }
+  }, { passive: true });
   codeInput.addEventListener("paste", () => setTimeout(syncUI, 0));
 }
 
@@ -154,6 +165,26 @@ if (langSel && codeInput) {
 
 if (bgSel) bgSel.addEventListener("change", syncUI);
 if (txtSel) txtSel.addEventListener("change", syncUI);
+
+
+async function runPyodideFallback(code) {
+  if (typeof window.loadPyodide !== "function") {
+    await new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+      sc.onload = resolve;
+      sc.onerror = () => reject(new Error("Pyodide CDN blocked"));
+      document.head.appendChild(sc);
+    });
+  }
+  if (!window.__cvPyodide) {
+    window.__cvPyodide = await window.loadPyodide();
+  }
+  const py = window.__cvPyodide;
+  py.runPython("import sys, io\n__buf = io.StringIO()\nsys.stdout = __buf\nsys.stderr = __buf");
+  await py.runPythonAsync(code);
+  return String(py.runPython("__buf.getvalue()") || "(no output)");
+}
 
 if (runBtn) {
   runBtn.onclick = async () => {
