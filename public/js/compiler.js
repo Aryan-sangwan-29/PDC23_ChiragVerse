@@ -156,28 +156,7 @@ if (bgSel) bgSel.addEventListener("change", syncUI);
 if (txtSel) txtSel.addEventListener("change", syncUI);
 
 if (runBtn) {
-  
-async function runPyodideFallback(code) {
-  if (typeof window.loadPyodide !== "function") {
-    await new Promise((resolve, reject) => {
-      const sc = document.createElement("script");
-      sc.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
-      sc.onload = resolve;
-      sc.onerror = () => reject(new Error("Pyodide CDN blocked"));
-      document.head.appendChild(sc);
-    });
-  }
-  if (!window.__cvPyodide) {
-    window.__cvPyodide = await window.loadPyodide();
-  }
-  const py = window.__cvPyodide;
-  py.runPython("import sys, io\n__buf = io.StringIO()\nsys.stdout = __buf\nsys.stderr = __buf");
-  await py.runPythonAsync(code);
-  const out = py.runPython("__buf.getvalue()");
-  return String(out || "(no output)");
-}
-
-runBtn.onclick = async () => {
+  runBtn.onclick = async () => {
     const lang = getLangKey(langSel && langSel.value);
     const code = (codeInput && codeInput.value) || "";
     if (!code.trim()) return clearConsole("Empty code");
@@ -188,19 +167,25 @@ runBtn.onclick = async () => {
 
     try {
       if (lang === "javascript" || lang === "typescript") {
+        outputBox.classList.remove("is-error");
         outputBox.textContent = runLocalJs(code);
         if (runMeta) runMeta.textContent = Math.round(performance.now() - t0) + "ms • instant-local";
         return;
       }
+
       if (lang === "sql") {
+        outputBox.classList.remove("is-error");
         outputBox.textContent = runLocalSql(code);
         if (runMeta) runMeta.textContent = Math.round(performance.now() - t0) + "ms • instant-sql";
         return;
       }
-      if (lang === "python" && code.length > 600) {
+
+      if (lang === "python") {
+        outputBox.classList.remove("is-error");
+        outputBox.textContent = "Loading Pyodide runtime (first run takes a few seconds)...";
         const out = await runPyodideFallback(code);
         outputBox.textContent = out;
-        if (runMeta) runMeta.textContent = Math.round(performance.now() - t0) + "ms • pyodide-local";
+        if (runMeta) runMeta.textContent = Math.round(performance.now() - t0) + "ms • pyodide-browser";
         return;
       }
 
@@ -216,6 +201,7 @@ runBtn.onclick = async () => {
       const data = await res.json();
 
       if (res.ok && !data.stderr) {
+        outputBox.classList.remove("is-error");
         outputBox.textContent = data.stdout || "(no output)";
         if (runMeta) runMeta.textContent = (data.elapsedMs || 0) + "ms • " + (data.compiler || "api");
       } else {
@@ -224,18 +210,9 @@ runBtn.onclick = async () => {
         if (runMeta) runMeta.textContent = (data.elapsedMs || 0) + "ms • exit " + (data.exitCode ?? 1);
       }
     } catch (err) {
-      if (lang === "python") {
-        try {
-          outputBox.classList.remove("is-error");
-          const out = await runPyodideFallback(code);
-          outputBox.textContent = out;
-          if (runMeta) runMeta.textContent = Math.round(performance.now() - t0) + "ms • pyodide-fallback";
-          return;
-        } catch (_) {}
-      }
       outputBox.classList.add("is-error");
-      outputBox.textContent = "ERROR:\n" + err.message;
-      if (runMeta) runMeta.textContent = "Failed";
+      outputBox.textContent = "ERROR:\n" + (err && err.message ? err.message : String(err));
+      if (runMeta) runMeta.textContent = Math.round(performance.now() - t0) + "ms • error";
     } finally {
       runBtn.disabled = false;
     }
