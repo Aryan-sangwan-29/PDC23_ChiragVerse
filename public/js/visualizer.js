@@ -54,6 +54,7 @@ if (box) {
     scene.add(light, new THREE.AmbientLight(0xffffff, 0.65));
 
     const group = new THREE.Group();
+      let pulseUntil = 0;
     scene.add(group);
 
     const build3D = (code) => {
@@ -95,6 +96,11 @@ if (box) {
       requestAnimationFrame(animate);
       group.rotation.y += 0.008;
       group.rotation.x += 0.003;
+        if (performance.now() < pulseUntil) {
+          group.scale.lerp(new THREE.Vector3(1.18, 1.18, 1.18), 0.25);
+        } else {
+          group.scale.lerp(new THREE.Vector3(1, 1, 1), 0.12);
+        }
       renderer.render(scene, camera);
     };
     animate();

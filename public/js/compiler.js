@@ -165,7 +165,7 @@ runBtn.onclick = async () => {
     }
 
     const controller = new AbortController();
-    const id = setTimeout(() => controller.abort(), 3400);
+    const id = setTimeout(() => controller.abort(), 28000);
     const res = await fetch("/api/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
