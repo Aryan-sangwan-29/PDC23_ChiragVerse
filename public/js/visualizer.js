@@ -109,4 +109,9 @@ if (box) {
 }
 
 }
-if (typeof THREE !== "undefined") initViz(); else window.addEventListener("load", () => setTimeout(initViz, 200));
+let vizTries = 0;
+function retryViz() {
+  if (typeof THREE !== "undefined") return initViz();
+  if (++vizTries < 25) setTimeout(retryViz, 200);
+}
+window.addEventListener("DOMContentLoaded", retryViz);
