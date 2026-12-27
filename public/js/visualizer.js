@@ -22,7 +22,7 @@ function syncEditor() {
   if (syntaxEl) syntaxEl.textContent = val;
   if (gutterEl) {
     const n = val.split("\n").length;
-    gutterEl.innerHTML = Array.from({ length: n }, (_, i) => "<span>" + (i + 1) + "</span>").join("");
+    gutterEl.innerHTML = Array.from({ length: n  }, (_, i) => "<span>" + (i + 1) + "</span>").join("\n");
   }
 }
 

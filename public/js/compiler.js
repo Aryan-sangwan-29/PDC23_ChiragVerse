@@ -105,7 +105,7 @@ function __syncUINow() {
 
   if (lineGutter) {
     const lines = val.split("\n").length;
-    lineGutter.innerHTML = Array.from({ length: lines }, (_, i) => "<span>" + (i + 1) + "</span>").join("");
+    lineGutter.innerHTML = Array.from({ length: lines  }, (_, i) => "<span>" + (i + 1) + "</span>").join("\n");
     lineGutter.scrollTop = codeInput.scrollTop;
   }
 
