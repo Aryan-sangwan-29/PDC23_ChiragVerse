@@ -18,7 +18,7 @@ const JUDGE0_KEY = (process.env.JUDGE0_API_KEY || "").trim();
 const JUDGE0_LANG_ID = {
   c: 50,          // C (GCC 9.2.0)
   cpp: 54,        // C++ (GCC 9.2.0)
-  java: 62,       // Java (OpenJDK 13.0.1)
+
   php: 68,        // PHP (7.4.1)
   ruby: 72,       // Ruby (2.7.0)
   python: 71,     // Python (3.8.1)
@@ -31,7 +31,7 @@ const LANG_PREFIXES = {
   python: ["cpython", "pypy"],
   c: ["gcc-head-c", "gcc"],
   cpp: ["gcc-head", "g++"],
-  java: ["openjdk", "jdk"],
+
   typescript: ["typescript"],
   php: ["php"],
   ruby: ["ruby"]

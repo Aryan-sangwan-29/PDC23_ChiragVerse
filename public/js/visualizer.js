@@ -1,3 +1,4 @@
+function initViz() {
 const box = document.getElementById("threeBox");
 const codeEl = document.getElementById("vizCode");
 const syntaxEl = document.getElementById("vizSyntax");
@@ -106,3 +107,6 @@ if (box) {
     animate();
   }
 }
+
+}
+if (typeof THREE !== "undefined") initViz(); else window.addEventListener("load", () => setTimeout(initViz, 200));

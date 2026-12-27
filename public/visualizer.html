@@ -26,8 +26,7 @@
         <select id="vizLang">
             <option value="python">Python 3</option>
             <option value="cpp">C++</option>
-            <option value="java">Java</option>
-            <option value="php">PHP</option>
+<option value="php">PHP</option>
             <option value="ruby">Ruby</option>
           </select>
         <button id="vizBtn" class="btn btn-primary" type="button">Visualize in 3D</button>
@@ -62,7 +61,7 @@ def compute(n):
   </div>
 
   <script src="/js/bg.js"></script>
-  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js" onerror="var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';document.head.appendChild(sc);"></script>
   <script src="/js/visualizer.js"></script>
 </body>
 </html>
