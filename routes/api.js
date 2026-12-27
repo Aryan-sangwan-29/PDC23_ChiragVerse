@@ -6,6 +6,7 @@ import { createUser, dbHealth, findUser, saveRun } from "../db/store.js";
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || "chiragverse-dev-secret";
 const RUNNER_URL = (process.env.RUNNER_API_URL || "").trim();
+const RUNNER_AUTH_TOKEN = (process.env.RUNNER_AUTH_TOKEN || "").trim();
 const EXTRA_RUNNERS = (process.env.EXTRA_RUNNER_URLS || "")
   .split(",")
   .map((s) => s.trim())
@@ -105,7 +106,7 @@ async function runViaJudge0(language, code, stdin, signal) {
 async function callEndpoint(url, payload, signal) {
   const resp = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(RUNNER_AUTH_TOKEN ? { Authorization: `Bearer ${RUNNER_AUTH_TOKEN}` } : {}) },
     signal,
     body: JSON.stringify(payload)
   });
