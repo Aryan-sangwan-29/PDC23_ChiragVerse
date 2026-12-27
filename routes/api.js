@@ -6,6 +6,10 @@ import { createUser, dbHealth, findUser, saveRun } from "../db/store.js";
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || "chiragverse-dev-secret";
 const RUNNER_URL = (process.env.RUNNER_API_URL || "").trim();
+const EXTRA_RUNNERS = (process.env.EXTRA_RUNNER_URLS || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 const SUPPORTED_LANGS = [
   "javascript",
@@ -21,97 +25,105 @@ const SUPPORTED_LANGS = [
   "ruby"
 ];
 
-const WANDBOX_COMPILER = {
-  javascript: "nodejs-20.17.0",
-  python: "cpython-3.12.7",
-  c: "gcc-13.2.0-c",
-  cpp: "gcc-13.2.0",
-  java: "openjdk-jdk-22",
-  typescript: "typescript-5.6.2",
-  go: "go-1.23.2",
-  rust: "rust-1.82.0",
-  php: "php-8.3.13",
-  ruby: "ruby-3.3.6"
+const LANG_PREFIXES = {
+  javascript: ["nodejs", "node"],
+  python: ["cpython", "pypy"],
+  c: ["gcc-head-c", "gcc"],
+  cpp: ["gcc-head", "g++"],
+  java: ["openjdk", "jdk"],
+  typescript: ["typescript"],
+  go: ["go"],
+  rust: ["rust"],
+  php: ["php"],
+  ruby: ["ruby"]
 };
 
-function suggestFix(lang, code, errText) {
-  if (!errText) return null;
-  let fixed = code;
-  let hint = "Check syntax, brackets, imports, or variable names near the error.";
-  if (/expected ';'/i.test(errText)) {
-    hint = "Missing semicolon (;) detected.";
-    fixed = code
-      .split("\n")
-      .map((l) => (l.trim() && !/[;{}]$/.test(l.trim()) ? `${l};` : l))
-      .join("\n");
-  } else if (/SyntaxError/i.test(errText) && lang === "python") {
-    hint = "Python syntax error: check missing colons (:) or indentation.";
-    fixed = code
-      .split("\n")
-      .map((l) => (/^(if|for|while|def|class)\b.*[^:]$/.test(l.trim()) ? `${l}:` : l))
-      .join("\n");
-  } else if (/not defined|undeclared/i.test(errText)) {
-    hint = "Identifier used before declaration or missing header/import.";
-  } else if (/Unexpected token|missing \)/i.test(errText)) {
-    hint = "Unclosed parenthesis or bracket detected.";
-    fixed = `${code})`;
-  }
-  return { hint, fixedCode: fixed };
+let wandboxCache = { list: null, expiresAt: 0 };
+
+async function getWandboxList(signal) {
+  if (wandboxCache.list && Date.now() < wandboxCache.expiresAt) return wandboxCache.list;
+  const r = await fetch("https://wandbox.org/api/list.json", { signal });
+  if (!r.ok) return null;
+  const list = await r.json();
+  if (!Array.isArray(list)) return null;
+  wandboxCache = { list, expiresAt: Date.now() + 10 * 60 * 1000 };
+  return list;
 }
 
-async function runViaCustomRunner(language, code, stdin, signal) {
-  if (!RUNNER_URL || /emkc\.org\/api\/v2\/piston/i.test(RUNNER_URL)) return null;
-  const resp = await fetch(RUNNER_URL, {
+function pickCompiler(language, list) {
+  if (!Array.isArray(list)) return null;
+  const prefixes = LANG_PREFIXES[language] || [language];
+  const names = list.map((x) => x?.name).filter(Boolean);
+  for (const p of prefixes) {
+    const exact = names.find((n) => n === p);
+    if (exact) return exact;
+  }
+  for (const p of prefixes) {
+    const match = names.find((n) => {
+      if (language === "c" && n.includes("c++")) return false;
+      return n.toLowerCase().startsWith(p.toLowerCase());
+    });
+    if (match) return match;
+  }
+  return null;
+}
+
+async function callEndpoint(url, payload, signal) {
+  const r = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal,
-    body: JSON.stringify({
-      language,
-      version: "*",
-      files: [{ name: language === "java" ? "Main.java" : undefined, content: code || "" }],
-      stdin
-    })
+    body: JSON.stringify(payload)
   });
-  if (!resp.ok) throw new Error(`Custom runner HTTP ${resp.status}`);
-  const data = await resp.json();
-  return {
-    stdout: data?.run?.stdout ?? data?.stdout ?? "",
-    stderr: data?.run?.stderr ?? data?.compile?.stderr ?? data?.stderr ?? "",
-    exitCode: data?.run?.code ?? data?.exitCode ?? 0,
-    compiler: "custom-runner"
-  };
+  const text = await r.text();
+  if (!r.ok) throw new Error(`${new URL(url).hostname} HTTP ${r.status}`);
+  let data = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`${new URL(url).hostname} invalid JSON`);
+  }
+  const stdout = data?.run?.stdout ?? data?.stdout ?? data?.program_output ?? "";
+  const stderr = data?.run?.stderr ?? data?.compile?.stderr ?? data?.stderr ?? data?.compiler_error ?? data?.program_error ?? "";
+  if (/catatonit|failed to exec pid1/i.test(stderr)) {
+    throw new Error(`${new URL(url).hostname} container runtime error`);
+  }
+  const exitCode = Number(data?.run?.code ?? data?.exitCode ?? data?.status ?? (stderr ? 1 : 0));
+  return { stdout, stderr, exitCode, compiler: new URL(url).hostname };
 }
 
-async function runViaWandboxFast(language, code, stdin, signal) {
-  const compiler = WANDBOX_COMPILER[language];
-  if (!compiler) return null;
-  const resp = await fetch("https://wandbox.org/api/compile.json", {
+async function callWandbox(language, code, stdin, signal) {
+  const list = await getWandboxList(signal);
+  const compiler = pickCompiler(language, list);
+  if (!compiler) throw new Error(`No Wandbox compiler for ${language}`);
+  const r = await fetch("https://wandbox.org/api/compile.json", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal,
     body: JSON.stringify({ compiler, code, stdin })
   });
-  const text = await resp.text();
-  if (!resp.ok) {
-    throw new Error(`Wandbox (${compiler}) HTTP ${resp.status}`);
-  }
-  let data = {};
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error(`Wandbox (${compiler}) invalid JSON`);
-  }
+  const text = await r.text();
+  if (!r.ok) throw new Error(`wandbox HTTP ${r.status}`);
+  const data = JSON.parse(text);
   const stdout = data?.program_output || "";
   const stderr = data?.compiler_error || data?.program_error || "";
   if (/catatonit|failed to exec pid1/i.test(stderr)) {
-    throw new Error(`Wandbox container runtime broken for ${compiler}`);
+    throw new Error(`wandbox runtime error (${compiler})`);
   }
-  return {
-    stdout,
-    stderr,
-    exitCode: Number(data?.status ?? (stderr ? 1 : 0)),
-    compiler
-  };
+  return { stdout, stderr, exitCode: Number(data?.status ?? (stderr ? 1 : 0)), compiler };
+}
+
+function suggestFix(lang, code, errText) {
+  if (!errText) return null;
+  let hint = "Check syntax, brackets, imports, or variable names.";
+  let fixedCode = code;
+  if (/expected ';'/i.test(errText)) {
+    hint = "Missing semicolon (;) detected.";
+    fixedCode = code.split("\n").map((l) => (l.trim() && !/[;{}]$/.test(l.trim()) ? `${l};` : l)).join("\n");
+  } else if (/SyntaxError/i.test(errText) && lang === "python") {
+    hint = "Check missing colons (:) or indentation in Python.";
+  }
+  return { hint, fixedCode };
 }
 
 router.get("/health", async (_req, res) => res.json(await dbHealth()));
@@ -148,34 +160,33 @@ router.post("/auth/login", async (req, res) => {
 
 router.post("/run", async (req, res) => {
   const { language, code, stdin = "" } = req.body || {};
-  if (!SUPPORTED_LANGS.includes(language)) {
-    return res.status(400).json({ error: "Unsupported language." });
-  }
+  if (!SUPPORTED_LANGS.includes(language)) return res.status(400).json({ error: "Unsupported language." });
 
   const t0 = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2200);
+  const timer = setTimeout(() => controller.abort(), 3200);
+
+  const payload = {
+    language,
+    version: "*",
+    files: [{ name: language === "java" ? "Main.java" : undefined, content: code || "" }],
+    stdin
+  };
+
+  const candidates = [];
+  for (const u of [RUNNER_URL, ...EXTRA_RUNNERS]) {
+    if (u && !/emkc\.org\/api\/v2\/piston/i.test(u)) {
+      candidates.push(callEndpoint(u, payload, controller.signal));
+    }
+  }
+  if (LANG_PREFIXES[language]) {
+    candidates.push(callWandbox(language, code || "", stdin, controller.signal));
+  }
 
   try {
-    let result = null;
-    if (RUNNER_URL && !/emkc\.org\/api\/v2\/piston/i.test(RUNNER_URL)) {
-      result = await runViaCustomRunner(language, code || "", stdin, controller.signal);
-    } else if (WANDBOX_COMPILER[language]) {
-      result = await runViaWandboxFast(language, code || "", stdin, controller.signal);
-    }
-
-    if (!result) {
-      return res.status(503).json({
-        stdout: "",
-        stderr: `Instant runner not configured for ${language}. Set RUNNER_API_URL to a low-latency runner (Judge0 / Docker).`,
-        exitCode: 1,
-        elapsedMs: Date.now() - t0,
-        fix: null
-      });
-    }
-
-    const fix = result.stderr ? suggestFix(language, code || "", result.stderr) : null;
+    const result = await Promise.any(candidates);
     const elapsedMs = Date.now() - t0;
+    const fix = result.stderr ? suggestFix(language, code || "", result.stderr) : null;
 
     const auth = req.headers.authorization || "";
     if (auth.startsWith("Bearer ")) {
@@ -187,13 +198,10 @@ router.post("/run", async (req, res) => {
 
     res.json({ ...result, elapsedMs, fix });
   } catch (err) {
-    const msg =
-      err.name === "AbortError"
-        ? `Exceeded 2.2s fast-budget for ${language}. Attach a dedicated RUNNER_API_URL for sub-2s compiled runs.`
-        : err.message;
+    const reasons = Array.isArray(err?.errors) ? err.errors.map((e) => e.message).join(" | ") : err.message;
     res.status(504).json({
       stdout: "",
-      stderr: msg,
+      stderr: `All configured APIs failed/slow within 3.2s (${reasons}). Use JS/TS/SQL instant mode or Python WASM fallback.`,
       exitCode: 1,
       elapsedMs: Date.now() - t0,
       fix: null

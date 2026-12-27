@@ -25,17 +25,17 @@
     <main class="compiler-wrap">
       <div class="card toolbar">
         <select id="langSel">
-          <option value="javascript">JavaScript (Node.js)</option>
-          <option value="python">Python 3</option>
-          <option value="c">C (gcc)</option>
-          <option value="cpp">C++ (g++)</option>
-          <option value="java">Java</option>
-          <option value="typescript">TypeScript</option>
-          <option value="go">Go</option>
-          <option value="rust">Rust</option>
-          <option value="php">PHP</option>
-          <option value="ruby">Ruby</option>
-          <option value="sql">SQL (SQLite)</option>
+          <option value="javascript">JavaScript (Instant Local)</option>
+          <option value="typescript">TypeScript (Instant Local)</option>
+          <option value="sql">SQL (Instant Local)</option>
+          <option value="python">Python 3 (Multi-API + Pyodide)</option>
+          <option value="c">C (Multi-API)</option>
+          <option value="cpp">C++ (Multi-API)</option>
+          <option value="java">Java (Multi-API)</option>
+          <option value="go">Go (Multi-API)</option>
+          <option value="rust">Rust (Multi-API)</option>
+          <option value="php">PHP (Multi-API)</option>
+          <option value="ruby">Ruby (Multi-API)</option>
         </select>
         <select id="bgThemeSel">
           <option value="#0b1020">BG: Obsidian</option>
@@ -95,6 +95,7 @@
   </div>
 
   <script src="/js/bg.js"></script>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
   <script src="/js/compiler.js"></script>
 </body>
 </html>
