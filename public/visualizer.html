@@ -6,12 +6,15 @@
   <title>ChiragVerse — Code Visualizer</title>
   <link rel="stylesheet" href="/css/styles.css" />
   <style>
-    .viz-line { display: flex; gap: 12px; padding: 6px 12px; border-radius: 6px; font-family: monospace; font-size: 14px; transition: background 0.15s ease, color 0.15s ease; color: #94a3b8; }
-    .viz-line .ln { width: 28px; text-align: right; color: #475569; user-select: none; }
-    .viz-line.active { background: #0f172a; color: #f8fafc; font-weight: 600; border-left: 3px solid #38bdf8; box-shadow: inset 0 0 0 1px rgba(56,189,248,0.28); }
-    .viz-line.done { color: #cbd5e1; opacity: 0.7; }
-    .viz-panel { background: #0b1220; border: 1px solid rgba(148,163,184,0.18); border-radius: 12px; padding: 14px; overflow-x: auto; }
-    .viz-out { background: #070b14; border: 1px solid rgba(148,163,184,0.18); border-radius: 12px; padding: 14px; font-family: monospace; color: #38bdf8; min-height: 110px; white-space: pre-wrap; }
+    .viz-editor-wrap { display: flex; background: #0b1020; border: 1px solid rgba(148,163,184,0.2); border-radius: 12px; overflow: hidden; }
+    .viz-gutter-col { width: 48px; padding: 14px 8px; background: #070b14; color: #64748b; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.55; text-align: right; user-select: none; white-space: pre; overflow: hidden; }
+    #vizCode { flex: 1; min-height: 240px; max-height: 420px; resize: vertical; border: 0; outline: 0; background: transparent; color: #e2e8f0; padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.55; tab-size: 4; white-space: pre; overflow: auto; }
+    .viz-panel { background: #0b1220; border: 1px solid rgba(148,163,184,0.18); border-radius: 12px; padding: 12px; max-height: 420px; overflow: auto; }
+    .viz-line { display: flex; gap: 12px; padding: 5px 10px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.5; color: #94a3b8; white-space: pre; }
+    .viz-line .ln { width: 34px; text-align: right; color: #475569; user-select: none; flex-shrink: 0; }
+    .viz-line.active { background: #1e293b; color: #ffffff; font-weight: 600; border-left: 3px solid #38bdf8; }
+    .viz-line.done { color: #cbd5e1; opacity: 0.72; }
+    .viz-out { background: #070b14; border: 1px solid rgba(148,163,184,0.18); border-radius: 12px; padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #38bdf8; min-height: 110px; max-height: 240px; overflow: auto; white-space: pre-wrap; }
     .viz-status { color: #94a3b8; font-size: 13px; margin-left: auto; }
   </style>
 </head>
@@ -50,16 +53,18 @@
           <div class="ide-dots"><i></i><i></i><i></i><strong id="vizBadge" style="margin-left:8px;color:#38bdf8">PYTHON</strong></div>
           <div class="ide-meta"><span>LINE-BY-LINE VISUALIZER</span><span>UTF-8</span></div>
         </div>
-        <div id="vizIdeBody" class="ide-body" style="height:200px;--editor-bg:#0b1020;--gutter-bg:#070b14;--gutter-fg:#64748b;">
-          <div id="vizGutter" class="line-gutter"></div>
-          <div class="editor-stage">
-            <pre id="vizSyntax" class="syntax-layer" aria-hidden="true"></pre>
-            <textarea id="vizCode" class="code-area" spellcheck="false">for i in range(1, 6):
-    print("Node:", i * 2)
-def compute(n):
-    return n * n
-print("Result:", compute(4))</textarea>
-          </div>
+        <div class="viz-editor-wrap">
+          <div id="vizGutter" class="viz-gutter-col"></div>
+          <textarea id="vizCode" spellcheck="false">for i in range(1, 5):
+    print("Loop i =", i)
+class Counter:
+    def __init__(self, val=0):
+        self.val = val
+    def add(self, x):
+        self.val += x
+        return self.val
+c = Counter(10)
+print("Sum:", c.add(5))</textarea>
         </div>
       </div>
 
