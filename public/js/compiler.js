@@ -226,3 +226,87 @@ document.getElementById("logoutBtn").onclick = () => {
 
 // AUTO_DEMO_SEED
 (function(){const el=document.getElementById("codeInput");const sel=document.getElementById("langSel");const map=typeof samples!=="undefined"?samples:(typeof SAMPLES!=="undefined"?SAMPLES:{});if(el&&!el.value.trim()){const k=(sel&&sel.value)||"javascript";el.value=map[k]||map.javascript||"console.log(\"Hello ChiragVerse\");";el.dispatchEvent(new Event("input",{bubbles:true}));}if(sel){sel.addEventListener("change",()=>{const v=map[sel.value];if(el&&v){el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));}});}})();
+
+/* CV_THEME_SYNC */
+(function () {
+  const codeEl = document.getElementById("codeInput");
+  const synEl = document.getElementById("syntaxLayer") || document.getElementById("vizSyntax");
+  const gutterEl = document.getElementById("lineGutter") || document.getElementById("vizGutter");
+  const ideBody = document.getElementById("ideBody") || document.querySelector(".ide-body");
+  const bgSel = document.getElementById("bgThemeSel") || document.querySelector("select[id*='bg' i]");
+  const codeSel = document.getElementById("codeThemeSel") || document.querySelector("select[id*='theme' i]:not(#bgThemeSel)");
+
+  const BG_MAP = {
+    obsidian: "#0b1020",
+    midnight: "#090d16",
+    slate: "#111827",
+    navy: "#0f1e36",
+    graphite: "#18181b",
+    forest: "#0b1f1a",
+    paper: "#f8fafc"
+  };
+
+  const CODE_MAP = {
+    "mix-white": "#f8fafc",
+    "cyan": "#22d3ee",
+    "emerald": "#34d399",
+    "amber": "#fbbf24",
+    "rose": "#fb7185",
+    "violet": "#c084fc",
+    "dark": "#0f172a"
+  };
+
+  function pickColor(val, map, fallback) {
+    if (!val) return fallback;
+    const k = String(val).trim().toLowerCase().replace(/[^a-z0-9+-]+/g, "-");
+    if (map[k]) return map[k];
+    for (const [key, hex] of Object.entries(map)) {
+      if (k.includes(key)) return hex;
+    }
+    return fallback;
+  }
+
+  function applyThemes() {
+    const bgHex = pickColor(bgSel && bgSel.value, BG_MAP, "#0b1020");
+    const fgHex = pickColor(codeSel && codeSel.value, CODE_MAP, "#e2e8f0");
+    const isLight = bgHex === "#f8fafc";
+
+    if (ideBody) {
+      ideBody.style.setProperty("--editor-bg", bgHex);
+      ideBody.style.setProperty("--gutter-bg", isLight ? "#e2e8f0" : "#070b14");
+      ideBody.style.setProperty("--code-fg", isLight && fgHex === "#f8fafc" ? "#0f172a" : fgHex);
+      ideBody.style.backgroundColor = bgHex;
+    }
+    if (codeEl) {
+      const effectiveFg = isLight && fgHex === "#f8fafc" ? "#0f172a" : fgHex;
+      codeEl.style.color = effectiveFg;
+      codeEl.style.caretColor = isLight ? "#0f172a" : "#22d3ee";
+      codeEl.classList.remove("is-overlay");
+    }
+    if (synEl) {
+      synEl.textContent = (codeEl && codeEl.value) || "";
+      synEl.style.color = fgHex;
+    }
+    if (gutterEl && codeEl) {
+      const count = (codeEl.value || "").split("\n").length;
+      gutterEl.innerHTML = Array.from({ length: count }, (_, i) => "<span>" + (i + 1) + "</span>").join("");
+    }
+  }
+
+  if (codeEl) {
+    const onChange = () => {
+      if (synEl) synEl.textContent = codeEl.value;
+      applyThemes();
+    };
+    codeEl.addEventListener("input", onChange);
+    codeEl.addEventListener("paste", () => setTimeout(onChange, 0));
+  }
+  if (bgSel) bgSel.addEventListener("change", applyThemes);
+  if (codeSel) codeSel.addEventListener("change", applyThemes);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyThemes);
+  } else {
+    applyThemes();
+  }
+})();

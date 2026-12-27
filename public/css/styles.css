@@ -239,3 +239,20 @@ input, select, textarea {
   .nav-links { display: none; }
   .ide-body { height: 320px; }
 }
+
+/* CV_THEME_FIX */
+.ide-body, .editor-stage { position: relative; background: var(--editor-bg, #0b1020); }
+.syntax-layer, .code-area {
+  position: relative;
+  width: 100%;
+  min-height: 260px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.syntax-layer { color: var(--code-fg, #e2e8f0); background: transparent; pointer-events: none; }
+.code-area { background: transparent; color: var(--code-fg, #e2e8f0); caret-color: #22d3ee; }
+.code-area.is-overlay { color: transparent; background: transparent; }
